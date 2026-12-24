@@ -1,0 +1,1535 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d5aa6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="config.js"></script>
+<title>コマ帳</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/* Layout: 曜日×時限の格子が主役の作業画面。上に固定ヘッダー、下に各ビュー。 */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --surface-2:#e5eaf0; --ink:#18212c; --muted:#56637a; --line:#cfd7e0;
+  --accent:#1d5aa6; --accent-ink:#ffffff; --accent-soft:#dbe7f6;
+  --good:#16764a; --warn:#9a5200; --bad:#b42318; --today:#fff3cf; --hatch:#dde3ea;
+  --font:"BIZ UDPGothic","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --surface:#19212a; --surface-2:#222c37; --ink:#e5eaf0; --muted:#9aa8b8; --line:#2f3b48;
+  --accent:#6ea8ee; --accent-ink:#0a1420; --accent-soft:#1f3350;
+  --good:#5fd39a; --warn:#f0a64c; --bad:#ff8a80; --today:#3a321c; --hatch:#26303b; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#19212a; --surface-2:#222c37; --ink:#e5eaf0; --muted:#9aa8b8; --line:#2f3b48;
+  --accent:#6ea8ee; --accent-ink:#0a1420; --accent-soft:#1f3350;
+  --good:#5fd39a; --warn:#f0a64c; --bad:#ff8a80; --today:#3a321c; --hatch:#26303b; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.3}
+h2{font-size:18px}
+h3{font-size:15px}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand b{font-size:20px;letter-spacing:.06em}
+.brand small{color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+.tabs button{border:1px solid transparent;background:none;padding:6px 11px;border-radius:999px;color:var(--muted);font-weight:700}
+.tabs button:hover{background:var(--surface-2);color:var(--ink)}
+.tabs button[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+.top-right{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.save-ok::before{content:"●";color:var(--good);margin-right:4px}
+.save-ng::before{content:"●";color:var(--bad);margin-right:4px}
+
+main.wrap{padding-block:16px 48px;display:flex;flex-direction:column;gap:16px}
+.banner{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--accent-soft);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.banner p{margin:0;flex:1 1 320px;min-width:0}
+
+/* generic */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar .sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:6px;font-weight:700}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.danger{color:var(--bad)}
+.btn.armed{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:5px 12px;font-weight:700;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.panel>header p{margin:0;color:var(--muted);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.scroll{overflow-x:auto;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+input[type=text],input[type=date],input[type=number],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+input[type=number]{width:5.5em}
+textarea{width:100%;resize:vertical}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field>span{font-size:12px;color:var(--muted);font-weight:700}
+.form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.note{font-size:12px;color:var(--muted);margin:0}
+.warnline{color:var(--warn);font-weight:700}
+
+/* tables */
+table.t{border-collapse:collapse;width:100%}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:middle}
+table.t th{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+table.t td.num,table.t th.num{text-align:right}
+table.t tr.hl td{background:var(--accent-soft)}
+
+/* week grid */
+.wk{border-collapse:separate;border-spacing:0;width:100%;min-width:680px;table-layout:fixed;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.wk th,.wk td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;vertical-align:top}
+.wk tr>*:last-child{border-right:0}
+.wk tbody tr:last-child>*{border-bottom:0}
+.wk thead th{background:var(--surface-2);text-align:left;font-weight:400}
+.wk th.p{width:44px;text-align:center;vertical-align:middle;background:var(--surface-2);font-weight:700}
+.wk td{height:66px;position:relative}
+.wk .is-today{background:var(--today)}
+.dh{display:flex;align-items:baseline;gap:6px;font-weight:700}
+.dh .dn{font-size:16px}
+.dh button{border:0;background:none;padding:0;font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.dayev{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.ev{font-size:11px;line-height:1.35;padding:1px 6px;border-radius:4px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
+.ev.k-holiday{border-color:var(--bad);color:var(--bad)}
+.ev.k-event{border-color:var(--warn);color:var(--warn)}
+.ev.k-todo{border-style:dashed}
+.ev.k-todo.done{text-decoration:line-through;color:var(--muted)}
+.blk,.wk td.blk{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px)}
+.blk-t{font-size:11px;color:var(--muted)}
+.off{background:var(--surface-2)}
+.cell{display:flex;flex-direction:column;gap:3px;height:100%}
+.add{opacity:0;border:1px dashed var(--line);background:none;border-radius:6px;width:100%;flex:1;min-height:40px;color:var(--muted);font-size:12px}
+td:hover .add,.add:focus-visible{opacity:1}
+@media (hover:none){.add{opacity:.55}}
+
+/* lesson chip */
+.lesson{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 13%,var(--surface));border-radius:6px;padding:4px 6px;color:var(--ink)}
+.lesson:hover{border-color:var(--c)}
+.l-top{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.l-top b{font-size:13px}
+.l-cls{font-size:12px}
+.l-meta{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:11px}
+.l-unit{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.badge{display:inline-flex;align-items:center;gap:2px;padding:0 5px;border-radius:4px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--surface);white-space:nowrap}
+.b-done{color:var(--good);border-color:color-mix(in srgb,var(--good) 50%,var(--line))}
+.b-notdone{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}
+.b-self,.b-sub{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
+.b-planned{color:var(--muted)}
+.b-moved{color:var(--muted);border-style:dashed}
+.b-extra{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.lesson.st-moved{background:transparent;border-style:dashed;opacity:.75}
+.lesson.st-notdone{background:var(--surface);opacity:.8}
+.lesson.st-notdone b{text-decoration:line-through}
+
+/* day view */
+.daylist{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.drow{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}
+.drow:last-child{border-bottom:0}
+.drow .pn{font-weight:700;text-align:center;font-size:16px}
+.drow .dc{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lrow .lesson{flex:1 1 220px;width:auto}
+.quick{display:flex;gap:6px}
+.quick .btn{padding:8px 14px}
+
+/* month */
+.mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--line);gap:1px}
+.mon .mh{background:var(--surface-2);padding:4px 6px;font-size:12px;font-weight:700;text-align:center}
+.mday{background:var(--surface);min-height:96px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;border:0;text-align:left;color:var(--ink);min-width:0}
+.mday:hover{outline:2px solid var(--accent);outline-offset:-2px}
+.mday.out{background:var(--surface-2);color:var(--muted)}
+.mday.is-today{background:var(--today)}
+.mday .dnum{font-weight:700}
+.mday .sun,.mday .hol{color:var(--bad)}
+.mday .cnt{font-size:11px;color:var(--muted);margin-top:auto}
+.mday .ev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* year */
+.yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.ym{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.ym h3{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:4px;margin-bottom:6px}
+.ym ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.ym li{display:grid;grid-template-columns:5.6em 1fr;gap:6px;font-size:13px}
+.ym li .d{color:var(--muted);white-space:nowrap}
+.ym li.k-holiday .t{color:var(--bad)}
+.ym li.k-event .t{font-weight:700}
+.ym li.term .t{color:var(--accent);font-weight:700}
+
+/* stats */
+.kpis{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end}
+.kpi .v{font-size:32px;font-weight:700;line-height:1}
+.kpi .v small{font-size:14px;margin-left:2px}
+.kpi .l{font-size:12px;color:var(--muted);font-weight:700}
+.meter{position:relative;height:12px;background:var(--surface-2);border-radius:3px;min-width:120px}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.meter .m-done{background:var(--accent)}
+.meter .m-plan{background:color-mix(in srgb,var(--accent) 35%,var(--surface-2))}
+.meter .m-std{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.diff-neg{color:var(--bad);font-weight:700}
+.diff-pos{color:var(--good);font-weight:700}
+svg text{fill:var(--muted);font-size:10px;font-family:var(--font)}
+
+/* progress */
+.pbar{position:relative;height:18px;background:var(--surface-2);border-radius:4px;overflow:hidden;min-width:160px}
+.pbar .fill{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--c) 55%,var(--surface-2))}
+.pbar .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--surface)}
+.pbar .mk{position:absolute;top:-1px;bottom:-1px;width:3px;background:var(--ink)}
+.lp input[type=text]{width:100%}
+.lp select{max-width:180px}
+.nx{color:var(--accent);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:10px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line)}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.good{color:var(--good);border-color:var(--good)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);vertical-align:-1px}
+
+/* todo */
+.todos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.todos li{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+.todos li .tt{flex:1;min-width:0;overflow-wrap:anywhere}
+.todos li.done .tt{text-decoration:line-through;color:var(--muted)}
+.due{font-size:12px;white-space:nowrap;color:var(--muted)}
+.due.over{color:var(--bad);font-weight:700}
+.due.soon{color:var(--warn);font-weight:700}
+
+/* timetable editor */
+.tt{border-collapse:collapse;min-width:640px;width:100%}
+.tt th,.tt td{border:1px solid var(--line);padding:4px;text-align:center}
+.tt th{background:var(--surface-2);font-size:12px}
+.tt select{width:100%;border-left:5px solid var(--c,var(--line))}
+
+/* dialog */
+html.dlg-open{overflow:hidden}
+.dlg-back{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;overscroll-behavior:contain}
+.dlg{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--surface);border:1px solid var(--line);border-radius:12px;width:min(560px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg header{display:flex;gap:12px;align-items:flex-start}
+.dlg header>div{flex:1;min-width:0}
+.dlg .x{border:0;background:none;font-size:20px;line-height:1;padding:4px 8px;color:var(--muted)}
+.stbtns{display:flex;flex-wrap:wrap;gap:6px}
+.stbtns .btn{padding:8px 14px}
+.stbtns .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.box{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px}
+/* toast / undo */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:8px 10px 8px 16px;border-radius:999px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+.toast .btn{background:transparent;color:inherit;border-color:currentColor}
+/* now card */
+.nowcard{border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));border-left:8px solid var(--c);background:color-mix(in srgb,var(--c) 10%,var(--surface));border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.nc-k{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em}
+.nc-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.nc-p{font-size:30px;font-weight:700;line-height:1}
+.nc-t{color:var(--muted)}
+.nc-c{font-size:22px;font-weight:700}
+.nc-plan{font-size:15px}
+.nc-memo{font-size:13px;color:var(--muted)}
+tr.own td{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.gs{display:inline-flex;align-items:center;gap:4px}
+.gs.ok::before,.gs.syncing::before,.gs.offline::before,.gs.error::before,.gs.off::before{content:"●"}
+.gs.ok::before{color:var(--good)}
+.gs.syncing::before{color:var(--accent)}
+.gs.offline::before,.gs.off::before{color:var(--muted)}
+.gs.error::before{color:var(--bad)}
+.glog{font-size:12px;color:var(--muted);margin:0;padding-left:18px}
+@media (max-width:560px){
+  .dlg-back{align-items:flex-end;padding:0}
+  .dlg{border-radius:12px 12px 0 0;max-height:88%;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  .kpi .v{font-size:26px}
+  .top{position:static}
+  .top .wrap{gap:6px 10px;padding-block:8px}
+  .brand b{font-size:18px}
+  .tabs{gap:2px}
+  .tabs button{padding:5px 8px}
+  .top-right{width:100%;gap:6px;font-size:11px}
+  #yearSel{padding:3px 4px}
+}
+@media (max-height:520px){.top{position:static}}
+@media (prefers-reduced-motion:no-preference){.lesson,.btn,.mday{transition:border-color .12s,background-color .12s}}
+@media print{.top,.banner,.no-print{display:none!important}body{background:#fff}}
+</style>
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><b>コマ帳</b><small id="yearLabel"></small></div>
+    <nav class="tabs" id="tabs" aria-label="表示の切り替え">
+      <button data-act="nav" data-v="day">今日</button>
+      <button data-act="nav" data-v="week">週</button>
+      <button data-act="nav" data-v="month">月</button>
+      <button data-act="nav" data-v="year">年間行事</button>
+      <button data-act="nav" data-v="stats">集計</button>
+      <button data-act="nav" data-v="progress">進度</button>
+      <button data-act="nav" data-v="todo">ToDo</button>
+      <button data-act="nav" data-v="setup">設定</button>
+    </nav>
+    <div class="top-right">
+      <button class="btn sm" id="undoBtn" data-act="undo" disabled title="直前の操作を取り消す（Ctrl+Z）">↶ 元に戻す</button>
+      <select id="yearSel" data-ch="year" aria-label="年度"></select>
+      <span id="saveState"></span>
+      <span id="gState"></span>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<div id="dlg"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var LS_KEY='komacho.v1';
+var WD=['日','月','火','水','木','金','土'];
+var PALETTE=[['青','#0072B2'],['橙','#E69F00'],['緑','#009E73'],['赤紫','#CC79A7'],['空色','#56B4E9'],['朱','#D55E00'],['黄','#C2AE00'],['灰','#7E8794']];
+var ST={planned:{l:'予定',s:'・'},done:{l:'実施',s:'✓'},notdone:{l:'未実施',s:'×'},moved:{l:'振替済',s:'→'},self:{l:'自習',s:'自'},sub:{l:'代講',s:'代'}};
+var KIND={holiday:'休業日',event:'行事（授業なし）',meeting:'会議・予定'};
+var HOLIDAYS={2026:[['2026-04-29','昭和の日'],['2026-05-03','憲法記念日'],['2026-05-04','みどりの日'],['2026-05-05','こどもの日'],['2026-05-06','振替休日'],['2026-07-20','海の日'],['2026-08-11','山の日'],['2026-09-21','敬老の日'],['2026-09-22','国民の休日'],['2026-09-23','秋分の日'],['2026-10-12','スポーツの日'],['2026-11-03','文化の日'],['2026-11-23','勤労感謝の日'],['2027-01-01','元日'],['2027-01-11','成人の日'],['2027-02-11','建国記念の日'],['2027-02-23','天皇誕生日'],['2027-03-21','春分の日'],['2027-03-22','振替休日']]};
+
+/* ---------- utilities ---------- */
+function pad(n){return String(n).padStart(2,'0');}
+function toISO(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function fromISO(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);}
+function addDays(s,n){var d=fromISO(s);d.setDate(d.getDate()+n);return toISO(d);}
+function dowOf(s){return fromISO(s).getDay();}
+function mondayOf(s){var w=dowOf(s);return addDays(s,w===0?-6:1-w);}
+function md(s){var d=fromISO(s);return (d.getMonth()+1)+'/'+d.getDate();}
+function mdw(s){return md(s)+'('+WD[dowOf(s)]+')';}
+function uid(){return Math.random().toString(36).slice(2,10);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function shiftYear(s){return s?(Number(s.slice(0,4))+1)+s.slice(4):s;}
+var TODAY=toISO(new Date());
+function fiscalYearOf(s){var d=fromISO(s);return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1;}
+
+/* ---------- data ---------- */
+function emptyYear(y){
+  return {year:y,demo:false,
+    settings:defaultSettings(),
+    terms:[{id:uid(),name:'1学期',start:y+'-04-08',end:y+'-07-20'},{id:uid(),name:'2学期',start:y+'-09-01',end:y+'-12-24'},{id:uid(),name:'3学期',start:(y+1)+'-01-08',end:(y+1)+'-03-24'}],
+    exams:[],subjects:[],classes:[],courses:[],timetable:{},events:[],records:{},extras:[],units:[],lessonPlans:{},planAdj:{},todos:[],gOverrides:{},gSuppressed:{}};
+}
+var DEFAULT_TIMES=['08:50','09:50','10:50','11:50','13:25','14:25','15:25','16:25'];
+function defaultSettings(){return {periods:6,saturday:false,autoDone:true,countSelfStudy:true,periodTimes:DEFAULT_TIMES.slice(),periodMinutes:50,gcal:{importIds:[],exportId:'',exportDays:60}};}
+function holidayEvents(y){return (HOLIDAYS[y]||[]).map(function(h){return {id:uid(),date:h[0],end:'',title:h[1],kind:'holiday',block:'all',time:''};});}
+
+function makeDemo(){
+  var y=2026, Y=emptyYear(y); Y.demo=true;
+  Y.terms=[{id:'t1',name:'1学期',start:'2026-04-08',end:'2026-07-17'},{id:'t2',name:'2学期',start:'2026-09-01',end:'2026-12-24'},{id:'t3',name:'3学期',start:'2027-01-08',end:'2027-03-19'}];
+  Y.exams=[{id:'e1',name:'1学期中間まで',start:'2026-04-08',end:'2026-05-22'},{id:'e2',name:'1学期期末まで',start:'2026-05-23',end:'2026-07-03'},{id:'e3',name:'2学期中間まで',start:'2026-07-04',end:'2026-10-16'},{id:'e4',name:'2学期期末まで',start:'2026-10-17',end:'2026-12-04'},{id:'e5',name:'学年末まで',start:'2026-12-05',end:'2027-03-05'}];
+  Y.subjects=[{id:'s1',name:'物理基礎',abbr:'物基',credits:2,standard:null,color:'#0072B2'},{id:'s2',name:'物理',abbr:'物理',credits:4,standard:null,color:'#D55E00'},{id:'s3',name:'化学基礎',abbr:'化基',credits:2,standard:null,color:'#009E73'},{id:'s4',name:'ロングホームルーム',abbr:'LHR',credits:1,standard:35,color:'#7E8794'}];
+  Y.classes=[{id:'c11',name:'1年1組'},{id:'c12',name:'1年2組'},{id:'c13',name:'1年3組'},{id:'c24',name:'2年4組'},{id:'c31',name:'3年1組'},{id:'c32',name:'3年2組'}];
+  Y.courses=[{id:'k1',subjectId:'s1',classId:'c11'},{id:'k2',subjectId:'s1',classId:'c12'},{id:'k3',subjectId:'s1',classId:'c13'},{id:'k4',subjectId:'s2',classId:'c31'},{id:'k5',subjectId:'s2',classId:'c32'},{id:'k6',subjectId:'s3',classId:'c24'},{id:'k7',subjectId:'s4',classId:'c11'}];
+  var base={'1-1':'k1','1-2':'k4','1-4':'k6','1-5':'k2','2-1':'k5','2-3':'k3','2-5':'k4','3-2':'k1','3-3':'k5','3-6':'k7','4-1':'k4','4-2':'k2','4-4':'k5','4-5':'k6','5-1':'k3','5-3':'k4','5-4':'k5'};
+  Y.timetable={t1:clone(base),t2:clone(base),t3:clone(base)};
+  var ev=function(date,title,kind,opt){opt=opt||{};return {id:uid(),date:date,end:opt.end||'',title:title,kind:kind,block:opt.block||'all',time:opt.time||''};};
+  Y.events=holidayEvents(2026).concat([
+    ev('2026-04-08','始業式・入学式','event'),
+    ev('2026-05-20','1学期中間考査','event',{end:'2026-05-22'}),
+    ev('2026-06-05','体育祭','event'),
+    ev('2026-07-01','1学期期末考査','event',{end:'2026-07-03'}),
+    ev('2026-07-17','終業式','event'),
+    ev('2026-09-01','始業式','event'),
+    ev('2026-09-18','文化祭','event',{end:'2026-09-19'}),
+    ev('2026-10-14','2学期中間考査','event',{end:'2026-10-16'}),
+    ev('2026-12-02','2学期期末考査','event',{end:'2026-12-04'}),
+    ev('2026-12-24','終業式・大掃除','event',{block:[3,4,5,6]}),
+    ev('2027-01-08','始業式','event'),
+    ev('2027-03-03','学年末考査','event',{end:'2027-03-05'}),
+    ev('2027-03-19','修了式','event'),
+    ev('2026-12-18','出張：理科教育研究会','meeting',{time:'終日'}),
+    ev('2026-12-22','学年会','meeting',{time:'16:00'}),
+    ev('2026-12-23','職員会議','meeting',{time:'15:40'}),
+    ev('2027-01-13','職員会議','meeting',{time:'15:40'}),
+    ev('2026-12-09','職員会議','meeting',{time:'15:40'}),
+    ev('2026-11-11','職員会議','meeting',{time:'15:40'})
+  ]);
+  Y.units=[
+    ['s1','運動の表し方',10],['s1','運動の法則',14],['s1','仕事と力学的エネルギー',10],['s1','熱',8],['s1','波',10],['s1','電気',10],['s1','エネルギーとその利用',4],
+    ['s2','平面運動と放物運動',16],['s2','剛体のつりあい',10],['s2','運動量',14],['s2','円運動と単振動',18],['s2','万有引力',8],['s2','気体分子の運動',12],['s2','波動',24],['s2','電場と電位',18],['s2','電流と磁場',20],
+    ['s3','物質の構成',10],['s3','化学結合',16],['s3','物質量と化学反応式',14],['s3','酸と塩基',12],['s3','酸化還元',12]
+  ].map(function(u,i){return {id:'u'+i,subjectId:u[0],name:u[1],plan:u[2]};});
+  Y.todos=[
+    {id:uid(),title:'2学期成績の入力・提出',due:'2026-12-25',done:false},
+    {id:uid(),title:'冬季課題の解答例を作成',due:'2027-01-06',done:false},
+    {id:uid(),title:'3学期の考査範囲を学年に提出',due:'2027-01-15',done:false},
+    {id:uid(),title:'2学期期末考査の問題作成',due:'2026-11-27',done:true}
+  ];
+  // 例外の記録（出張日の振替・自習・代講と補講）
+  Y.records['2026-12-18|1']={status:'moved',moveTo:'2026-12-21|3'};
+  Y.extras.push({id:'x1',kind:'moved',fromKey:'2026-12-18|1',date:'2026-12-21',period:3,courseId:'k3',unitId:'',memo:''});
+  Y.records['2026-12-18|3']={status:'self'};
+  Y.records['2026-12-18|4']={status:'sub',memo:'代講：演習プリント（電場）を配布'};
+  Y.extras.push({id:'x2',kind:'makeup',date:'2026-12-22',period:6,courseId:'k4',unitId:'',memo:'補講：単振動の演習'});
+  Y.records['2026-10-07|6']={status:'notdone',memo:'台風接近のため午後休校'};
+  S=Y;
+  // 単元の記録（クラスごとに進み方を少し変える）
+  var speed={k1:1.0,k2:1.12,k3:0.96,k4:1.0,k5:1.08,k6:1.0};
+  var D0=derive();
+  var seq={};
+  D0.lessons.forEach(function(l){if(counted(l)&&speed[l.cid]){(seq[l.cid]=seq[l.cid]||[]).push(l);}});
+  Object.keys(seq).forEach(function(cid){
+    var c=D0.courseById.get(cid), us=Y.units.filter(function(u){return u.subjectId===c.subjectId;});
+    seq[cid].sort(cmpLesson).forEach(function(l,i){
+      var pos=i/speed[cid], acc=0, unit=us[us.length-1];
+      for(var j=0;j<us.length;j++){acc+=us[j].plan;if(pos<acc){unit=us[j];break;}}
+      setRec(l,{unitId:unit.id});
+    });
+    var last=seq[cid][seq[cid].length-1];
+    if(last){var r=getRec(last);if(!r.memo)setRec(last,{memo:'次回：'+(Y.units.find(function(u){return u.id===r.unitId;})||{}).name+'の続きから'});}
+  });
+  demoPlans();
+  return Y;
+}
+function demoPlans(){
+  D=derive();
+  sortedTerms().forEach(function(t){S.subjects.forEach(function(s){if(unitsOf(s.id).length)genPlan(s.id,t.id);});});
+  var txt={'波':['波の表し方と波の要素','横波と縦波','重ね合わせと定常波','実験：弦の振動','音の三要素','うなりと共鳴'],'電気':['静電気と電荷','電流と電気抵抗','オームの法則の演習','抵抗の接続','電力と電力量','実験：電熱線の発熱','交流と電磁誘導','送電と変圧器'],'エネルギーとその利用':['エネルギーの変換と保存','原子力と放射線','これからのエネルギー','学年末のまとめ']};
+  var cnt={};
+  planRows('s1','t3').forEach(function(r){var n=unitName(r.unitId),a=txt[n];if(!a)return;var k=cnt[n]||0;if(k<a.length)r.content=a[k];cnt[n]=k+1;});
+}
+
+var store, S, D, saveOk=true;
+var ui={view:'week',cursor:TODAY,statsMode:'term',progSubj:null,setupTab:'basic',ttTerm:null,armed:null,dlg:null,flash:''};
+
+function load(){
+  try{var raw=localStorage.getItem(LS_KEY);if(raw){var o=JSON.parse(raw);if(o&&o.years&&o.years[o.current])return o;}}catch(e){}
+  return null;
+}
+function save(){
+  try{localStorage.setItem(LS_KEY,JSON.stringify(store));saveOk=true;}catch(e){saveOk=false;}
+}
+/* 取り消し：変更のたびに直前の状態を積む */
+var hist=[], lastJSON=null, lastYear=null, toastTimer=null;
+function commit(label,opt){
+  var now=JSON.stringify(S);
+  if(lastYear!==S.year){hist=[];lastJSON=now;lastYear=S.year;}
+  else if(lastJSON!==now){
+    hist.push({json:lastJSON,label:label||'変更'});if(hist.length>40)hist.shift();
+    lastJSON=now;if(store.meta)store.meta.updated[S.year]=Date.now();
+  }
+  save();
+  if(!(opt&&opt.quiet))render();else updateHeader();
+  if(label)toast(label,true);
+  if(typeof gSchedule==='function')gSchedule();
+}
+function resetBase(){lastJSON=JSON.stringify(S);lastYear=S.year;}
+function undo(){
+  var h=hist.pop();if(!h)return;
+  S=JSON.parse(h.json);store.years[S.year]=S;lastJSON=h.json;lastYear=S.year;
+  if(store.meta)store.meta.updated[S.year]=Date.now();
+  save();ui.dlg=null;renderDlg();render();toast('元に戻しました：'+h.label,false);
+  if(typeof gSchedule==='function')gSchedule();
+}
+function toast(msg,canUndo){
+  var el=document.getElementById('toast');if(!el)return;
+  el.innerHTML='<span>'+esc(msg)+'</span>'+(canUndo&&hist.length?'<button class="btn sm" data-act="undo">元に戻す</button>':'');
+  el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true;},6000);
+}
+
+/* ---------- lookups ---------- */
+function subj(id){return S.subjects.find(function(s){return s.id===id;})||{name:'(削除された科目)',abbr:'?',color:'#7E8794',credits:0};}
+function klass(id){return S.classes.find(function(c){return c.id===id;})||{name:'?'};}
+function courseLabel(c){return subj(c.subjectId).abbr+' '+klass(c.classId).name;}
+function courseFull(c){return subj(c.subjectId).name+' '+klass(c.classId).name;}
+function standardOf(s){return (s.standard!=null&&s.standard!=='')?Number(s.standard):Number(s.credits||0)*35;}
+function termOf(d){return S.terms.find(function(t){return d>=t.start&&d<=t.end;});}
+function unitsOf(sid){return S.units.filter(function(u){return u.subjectId===sid;});}
+function cmpLesson(a,b){return a.date<b.date?-1:a.date>b.date?1:a.period-b.period;}
+
+/* ---------- derive ---------- */
+function defaultStatus(d){return (S.settings.autoDone&&d<TODAY)?'done':'planned';}
+function counted(l){return l.status==='done'||((l.status==='self'||l.status==='sub')&&S.settings.countSelfStudy);}
+function getRec(l){return l.src==='plan'?(S.records[l.key]||{}):l.rec;}
+function setRec(l,patch){
+  if(l.src==='plan'){
+    var r=Object.assign({},S.records[l.key]||{},patch);
+    Object.keys(r).forEach(function(k){if(r[k]===''||r[k]==null)delete r[k];});
+    if(Object.keys(r).length)S.records[l.key]=r;else delete S.records[l.key];
+  }else{
+    var x=S.extras.find(function(e){return e.id===l.rec.id;});
+    if(x){Object.assign(x,patch);if(x.status==null||x.status==='')delete x.status;}
+  }
+}
+function derive(){
+  var evByDate=new Map(), dayInfo=new Map(), lessons=[], byDate=new Map(), bySlot=new Map();
+  var courseById=new Map(S.courses.map(function(c){return [c.id,c];}));
+  S.events.forEach(function(e){
+    if(!e.date)return;
+    var end=(e.end&&e.end>=e.date)?e.end:e.date, n=0;
+    for(var d=e.date;d<=end&&n<400;d=addDays(d,1),n++){if(!evByDate.has(d))evByDate.set(d,[]);evByDate.get(d).push(e);}
+  });
+  function push(l){
+    lessons.push(l);
+    if(!byDate.has(l.date))byDate.set(l.date,[]);byDate.get(l.date).push(l);
+    var k=l.date+'|'+l.period;if(!bySlot.has(k))bySlot.set(k,[]);bySlot.get(k).push(l);
+  }
+  var P=S.settings.periods, y=S.year, start=y+'-04-01', end=(y+1)+'-03-31';
+  for(var d=start;d<=end;d=addDays(d,1)){
+    var term=termOf(d), w=dowOf(d), evs=evByDate.get(d)||[];
+    var info={term:term,holiday:null,blocked:new Map(),school:false};
+    dayInfo.set(d,info);
+    if(!term)continue;
+    if(w===0||(w===6&&!S.settings.saturday))continue;
+    info.holiday=evs.find(function(e){return e.kind==='holiday';})||null;
+    if(info.holiday)continue;
+    info.school=true;
+    evs.forEach(function(e){if(e.kind!=='event')return;for(var p=1;p<=P;p++){if(e.block==='all'||(Array.isArray(e.block)&&e.block.indexOf(p)>=0))info.blocked.set(p,e);}});
+    var tt=S.timetable[term.id]||{};
+    for(var p=1;p<=P;p++){
+      var cid=tt[w+'-'+p];
+      if(!cid||!courseById.has(cid)||info.blocked.has(p))continue;
+      var key=d+'|'+p, rec=S.records[key]||{};
+      push({key:key,date:d,period:p,cid:cid,course:courseById.get(cid),src:'plan',status:rec.status||defaultStatus(d),rec:rec});
+    }
+  }
+  S.extras.forEach(function(x){
+    if(!courseById.has(x.courseId))return;
+    push({key:'x:'+x.id,date:x.date,period:Number(x.period),cid:x.courseId,course:courseById.get(x.courseId),src:'extra',kind:x.kind,status:x.status||defaultStatus(x.date),rec:x});
+  });
+  byDate.forEach(function(a){a.sort(cmpLesson);});
+  // 学期内で何回目の授業か（未実施・振替元は数えない）
+  var grp={};
+  lessons.slice().sort(cmpLesson).forEach(function(l){
+    if(!(counted(l)||l.status==='planned'))return;
+    var t=termOf(l.date);if(!t)return;
+    var k=l.cid+'|'+t.id;grp[k]=(grp[k]||0)+1;l.ord=grp[k];l.termId=t.id;
+  });
+  var stats=new Map();
+  S.courses.forEach(function(c){stats.set(c.id,{done:0,planned:0,notdone:0,moved:0,self:0,sub:0,makeup:0,count:0});});
+  lessons.forEach(function(l){
+    var s=stats.get(l.cid);if(!s)return;
+    if(l.status==='moved'){s.moved++;return;}
+    if(s[l.status]!=null)s[l.status]++;
+    if(l.src==='extra'&&l.kind==='makeup')s.makeup++;
+    if(counted(l))s.count++;
+  });
+  return {evByDate:evByDate,dayInfo:dayInfo,lessons:lessons,byDate:byDate,bySlot:bySlot,courseById:courseById,stats:stats,_eff:{}};
+}
+function findLesson(key){return D.lessons.find(function(l){return l.key===key;});}
+function unitName(id){var u=S.units.find(function(x){return x.id===id;});return u?u.name:'';}
+function sortedTerms(){return S.terms.slice().sort(function(a,b){return a.start<b.start?-1:1;});}
+function planRows(sid,tid){return (S.lessonPlans[sid]||{})[tid]||[];}
+function adjOf(cid,tid,create){
+  var a=(S.planAdj[cid]||{})[tid];
+  if(!a&&create){if(!S.planAdj[cid])S.planAdj[cid]={};a=S.planAdj[cid][tid]={skip:[],add:[]};}
+  return a||{skip:[],add:[]};
+}
+/* クラスごとの実際の並び：共通の計画から「省略」を除き、「このクラスのみ」の時間を差し込む */
+function effRows(c,tid){
+  var ck=c.id+'|'+tid;if(D&&D._eff&&D._eff[ck])return D._eff[ck];
+  var rows=planRows(c.subjectId,tid), adj=adjOf(c.id,tid), out=[], ids={};
+  rows.forEach(function(r){ids[r.id]=1;});
+  var after=function(aid){adj.add.forEach(function(a){if(a.after===aid)out.push({row:a,own:true});});};
+  after('');
+  rows.forEach(function(r,i){if(adj.skip.indexOf(r.id)<0)out.push({row:r,n:i+1});after(r.id);});
+  adj.add.forEach(function(a){if(a.after&&!ids[a.after])out.push({row:a,own:true});});
+  if(D&&D._eff)D._eff[ck]=out;
+  return out;
+}
+function planFor(l){
+  if(!l.ord)return null;
+  var e=effRows(l.course,l.termId)[l.ord-1];
+  if(!e)return {n:l.ord,label:'第'+l.ord+'時',row:null};
+  return {n:l.ord,label:e.own?'このクラスのみ':'第'+e.n+'時',row:e.row,own:!!e.own};
+}
+function planText(p){return p&&p.row?(p.row.content||unitName(p.row.unitId)||''):'';}
+function termCount(sid,tid){var m=0;D.lessons.forEach(function(l){if(l.termId===tid&&l.course.subjectId===sid&&l.ord>m)m=l.ord;});return m;}
+function genPlan(sid,tid){
+  var ts=sortedTerms(),off=0;
+  for(var i=0;i<ts.length&&ts[i].id!==tid;i++)off+=planRows(sid,ts[i].id).length;
+  var us=unitsOf(sid),n=termCount(sid,tid);
+  if(!S.lessonPlans[sid])S.lessonPlans[sid]={};
+  var rows=S.lessonPlans[sid][tid]||(S.lessonPlans[sid][tid]=[]);
+  for(var k=rows.length;k<n;k++){
+    var pos=off+k,acc=0,u=us.length?us[us.length-1]:null;
+    for(var j=0;j<us.length;j++){acc+=Number(us[j].plan||0);if(pos<acc){u=us[j];break;}}
+    rows.push({id:uid(),unitId:u?u.id:'',content:''});
+  }
+}
+function todosOn(d){return S.todos.filter(function(t){return t.due===d;});}
+function weekLoad(ws){
+  var r={total:0,base:0,extra:0,moved:0,notdone:0,basic:0};
+  for(var i=0;i<7;i++){
+    (D.byDate.get(addDays(ws,i))||[]).forEach(function(l){
+      if(l.status==='moved'){r.moved++;return;}
+      if(l.status==='notdone'){r.notdone++;}
+      r.total++;
+      if(l.src==='extra')r.extra++;else r.base++;
+    });
+  }
+  var t=null;for(var j=0;j<6&&!t;j++)t=termOf(addDays(ws,j));
+  if(t){var tt=S.timetable[t.id]||{};r.basic=Object.keys(tt).filter(function(k){return tt[k]&&D.courseById.has(tt[k])&&Number(k.split('-')[1])<=S.settings.periods&&(Number(k[0])<6||S.settings.saturday);}).length;}
+  return r;
+}
+
+/* ---------- small renderers ---------- */
+function chip(l){
+  var c=l.course, sj=subj(c.subjectId), cl=klass(c.classId), r=getRec(l);
+  var badge='<span class="badge b-'+l.status+'">'+ST[l.status].s+' '+ST[l.status].l+'</span>';
+  if(l.status==='moved'&&r.moveTo){var mt=r.moveTo.split('|');badge='<span class="badge b-moved">→ '+md(mt[0])+' '+mt[1]+'限へ</span>';}
+  var ex=l.src==='extra'?'<span class="badge b-extra">'+(l.kind==='makeup'?'補講':'振替')+'</span>':'';
+  var u=r.unitId?S.units.find(function(x){return x.id===r.unitId;}):null;
+  var sub=u?u.name:'';
+  if(!u&&l.status!=='moved'){var pf=planFor(l);if(pf&&pf.row)sub=(l.status==='planned'?'計画 ':'')+pf.label+' '+planText(pf);}
+  return '<button class="lesson st-'+l.status+'" style="--c:'+esc(sj.color)+'" data-act="lesson" data-key="'+esc(l.key)+'" title="'+esc(courseFull(c))+'">'+
+    '<span class="l-top"><b>'+esc(sj.abbr)+'</b><span class="l-cls">'+esc(cl.name)+'</span></span>'+
+    '<span class="l-meta">'+ex+badge+(r.memo?'<span class="badge" title="メモあり">メモ</span>':'')+'</span>'+
+    (sub?'<span class="l-unit">'+esc(sub)+'</span>':'')+'</button>';
+}
+function evChip(e){
+  var t=e.kind==='meeting'&&e.time?e.time+' ':'';
+  var part=e.kind==='event'&&Array.isArray(e.block)?'（'+e.block.join('・')+'限）':'';
+  return '<span class="ev k-'+e.kind+'">'+esc(t+e.title+part)+'</span>';
+}
+function todoChip(t){return '<span class="ev k-todo'+(t.done?' done':'')+'">締切 '+esc(t.title)+'</span>';}
+function navBar(label,extra){
+  return '<div class="bar no-print"><button class="btn" data-act="step" data-n="-1" aria-label="前へ">◀</button><button class="btn" data-act="step" data-n="0">今日</button><button class="btn" data-act="step" data-n="1" aria-label="次へ">▶</button><h2>'+label+'</h2><span class="sp"></span>'+(extra||'')+'</div>';
+}
+function banner(){
+  if(!S.demo)return '';
+  return '<div class="banner no-print"><p><b>サンプルデータを表示中です。</b>2026年度、理科の教員1名の例です。自分の時間割で始めるときは、右のボタンを押してください。</p><button class="btn pri" data-act="nav" data-v="setup" data-tab="data">自分のデータで始める</button></div>';
+}
+
+/* ---------- views ---------- */
+var VIEWS={};
+VIEWS.day=function(){
+  var d=ui.cursor, info=D.dayInfo.get(d)||{}, evs=D.evByDate.get(d)||[], tds=todosOn(d), P=S.settings.periods;
+  var h=navBar(mdw(d)+(d===TODAY?'　今日':''),'<input type="date" data-ch="goto" value="'+d+'" aria-label="日付を選ぶ">');
+  var sub=info.term?info.term.name:'授業期間外';
+  if(d===TODAY)h+=nowCard();
+  h+='<div class="bar"><span class="pill">'+esc(sub)+'</span>'+evs.map(evChip).join('')+tds.map(todoChip).join('')+'</div>';
+  if(info.holiday){return h+'<div class="panel"><p>'+esc(info.holiday.title)+'のため授業はありません。</p></div>';}
+  if(!info.school){return h+'<div class="panel"><p class="muted">この日は授業日ではありません。</p></div>';}
+  h+='<div class="daylist">';
+  for(var p=1;p<=P;p++){
+    var ls=D.bySlot.get(d+'|'+p)||[], blk=info.blocked.get(p), inner='';
+    ls.forEach(function(l){
+      var q='';
+      if(l.status!=='moved'){
+        q='<div class="quick"><button class="btn'+(l.status==='done'?' pri':'')+'" data-act="quick" data-key="'+esc(l.key)+'" data-st="done">実施</button><button class="btn" data-act="quick" data-key="'+esc(l.key)+'" data-st="notdone">未実施</button></div>';
+      }
+      inner+='<div class="lrow">'+chip(l)+q+'</div>';
+    });
+    if(blk)inner+='<span class="blk-t">'+esc(blk.title)+'</span>';
+    if(!ls.some(function(l){return l.status!=='moved';})&&!blk)inner+='<button class="btn sm" data-act="add" data-d="'+d+'" data-p="'+p+'" style="align-self:flex-start">＋ 補講・追加授業</button>';
+    h+='<div class="drow'+(blk?' blk':'')+'"><span class="pn">'+p+'</span><div class="dc">'+inner+'</div></div>';
+  }
+  h+='</div><p class="note">「実施」「未実施」は1回押すだけで記録されます。振替・自習・代講・単元・メモは授業を押して開きます。</p>';
+  return h;
+};
+function periodSpan(p){var t=(S.settings.periodTimes||[])[p-1];if(!t||!/^\d{1,2}:\d{2}$/.test(t))return null;var a=t.split(':').map(Number),s=a[0]*60+a[1];return {s:s,e:s+Number(S.settings.periodMinutes||50)};}
+function fmtMin(m){return Math.floor(m/60)+':'+pad(m%60);}
+function periodAt(min){for(var p=1;p<=S.settings.periods;p++){var sp=periodSpan(p);if(sp&&Math.abs(sp.s-min)<=20)return p;}return 0;}
+function nowCard(){
+  var now=new Date(), mins=now.getHours()*60+now.getMinutes(), act=function(l){return l.status!=='moved';};
+  var today=(D.byDate.get(TODAY)||[]).filter(act), pick=null, kind='', left=0;
+  today.forEach(function(l){var sp=periodSpan(l.period);if(!sp||sp.e>mins){left++;if(!pick){pick=l;kind=sp&&sp.s<=mins?'今の授業':'次の授業';}}});
+  if(!pick){for(var i=1;i<40&&!pick;i++){var d=addDays(TODAY,i),a=(D.byDate.get(d)||[]).filter(act);if(a.length){pick=a[0];kind='次の授業日 '+mdw(d);}}}
+  if(!pick)return '';
+  var c=pick.course, sj=subj(c.subjectId), sp=periodSpan(pick.period), pf=planFor(pick);
+  var prev=D.lessons.filter(function(l){return l.cid===c.id&&cmpLesson(l,pick)<0&&getRec(l).memo;}).sort(cmpLesson).pop();
+  var h='<section class="nowcard" style="--c:'+esc(sj.color)+'"><div class="nc-k">'+esc(kind)+(pick.date===TODAY?'　今日の残り '+left+'コマ':'')+'</div>';
+  h+='<div class="nc-main"><span class="nc-p">'+pick.period+'限</span>'+(sp?'<span class="nc-t">'+fmtMin(sp.s)+'〜'+fmtMin(sp.e)+'</span>':'')+'<span class="nc-c">'+esc(sj.name)+'　'+esc(klass(c.classId).name)+'</span></div>';
+  if(pf&&pf.row)h+='<div class="nc-plan">計画 '+esc(pf.label)+'：<b>'+esc(unitName(pf.row.unitId))+'</b>'+(pf.row.content?'　'+esc(pf.row.content):'')+'</div>';
+  if(prev)h+='<div class="nc-memo">前回のメモ（'+md(prev.date)+'）：'+esc(getRec(prev).memo)+'</div>';
+  h+='<div class="quick">'+(pick.date===TODAY?'<button class="btn pri" data-act="plan-done" data-key="'+esc(pick.key)+'">'+(pf&&pf.row?'計画どおり実施':'実施')+'</button><button class="btn" data-act="quick" data-key="'+esc(pick.key)+'" data-st="notdone">未実施</button>':'')+'<button class="btn" data-act="lesson" data-key="'+esc(pick.key)+'">開く</button></div></section>';
+  return h;
+}
+VIEWS.week=function(){
+  var ws=mondayOf(ui.cursor), n=S.settings.saturday?6:5, days=[], P=S.settings.periods;
+  for(var i=0;i<n;i++)days.push(addDays(ws,i));
+  var wl=weekLoad(ws);
+  var h=navBar(md(days[0])+' 〜 '+md(days[n-1])+' の週','<span class="pill">今週の担当 '+wl.total+'コマ（基本 '+wl.basic+'）</span>');
+  h+='<div class="scroll"><table class="wk"><thead><tr><th class="p"></th>';
+  days.forEach(function(d){
+    var evs=D.evByDate.get(d)||[], tds=todosOn(d);
+    h+='<th class="'+(d===TODAY?'is-today':'')+'"><div class="dh"><button data-act="goto-day" data-d="'+d+'"><span class="dn">'+md(d)+'</span> '+WD[dowOf(d)]+'</button></div><div class="dayev">'+evs.map(evChip).join('')+tds.map(todoChip).join('')+'</div></th>';
+  });
+  h+='</tr></thead><tbody>';
+  for(var p=1;p<=P;p++){
+    h+='<tr><th class="p">'+p+'</th>';
+    days.forEach(function(d){
+      var info=D.dayInfo.get(d)||{}, cls=d===TODAY?'is-today':'';
+      if(!info.term||!info.school){
+        var txt=info.holiday&&p===1?'<span class="blk-t">'+esc(info.holiday.title)+'</span>':(!info.term&&p===1?'<span class="blk-t">授業期間外</span>':'');
+        h+='<td class="'+(info.holiday?'blk':'off')+'">'+txt+'</td>';return;
+      }
+      var ls=D.bySlot.get(d+'|'+p)||[], blk=info.blocked.get(p), inner='';
+      ls.forEach(function(l){inner+=chip(l);});
+      if(blk){var prev=info.blocked.get(p-1);inner+=(prev===blk?'':'<span class="blk-t">'+esc(blk.title)+'</span>');}
+      if(!blk&&!ls.some(function(l){return l.status!=='moved';}))inner+='<button class="add" data-act="add" data-d="'+d+'" data-p="'+p+'" aria-label="'+md(d)+' '+p+'限に補講を追加">＋ 補講</button>';
+      h+='<td class="'+cls+(blk?' blk':'')+'"><div class="cell">'+inner+'</div></td>';
+    });
+    h+='</tr>';
+  }
+  h+='</tbody></table></div>';
+  h+='<div class="legend"><span>✓ 実施</span><span>・ 予定</span><span>× 未実施</span><span>自 自習</span><span>代 代講</span><span>→ 振替済（移動元）</span><span>補講・振替＝追加されたコマ</span><span>斜線＝行事・休業日</span></div>';
+  return h;
+};
+VIEWS.month=function(){
+  var c=fromISO(ui.cursor), first=toISO(new Date(c.getFullYear(),c.getMonth(),1)), last=toISO(new Date(c.getFullYear(),c.getMonth()+1,0));
+  var s=mondayOf(first), e=addDays(mondayOf(last),6);
+  var h=navBar(c.getFullYear()+'年'+(c.getMonth()+1)+'月');
+  h+='<div class="mon">'+['月','火','水','木','金','土','日'].map(function(x){return '<div class="mh">'+x+'</div>';}).join('');
+  for(var d=s;d<=e;d=addDays(d,1)){
+    var info=D.dayInfo.get(d)||{}, evs=D.evByDate.get(d)||[], ls=(D.byDate.get(d)||[]).filter(function(l){return l.status!=='moved';}), tds=todosOn(d);
+    var out=d<first||d>last, w=dowOf(d), red=w===0||info.holiday;
+    h+='<button class="mday'+(out?' out':'')+(d===TODAY?' is-today':'')+'" data-act="goto-day" data-d="'+d+'"><span class="dnum'+(red?' hol':'')+'">'+fromISO(d).getDate()+'</span>'+evs.slice(0,3).map(evChip).join('')+(evs.length>3?'<span class="cnt">ほか'+(evs.length-3)+'件</span>':'')+tds.map(todoChip).join('')+(ls.length?'<span class="cnt">授業 '+ls.length+'コマ</span>':'')+'</button>';
+  }
+  return h+'</div>';
+};
+VIEWS.year=function(){
+  var y=S.year, h='<div class="bar"><h2>'+y+'年度 年間行事予定表</h2><span class="sp"></span><span class="muted small">会議・予定を含める</span><div class="seg"><button data-act="ymeet" aria-pressed="'+(ui.yMeet?'true':'false')+'">表示</button><button data-act="ymeet" data-off="1" aria-pressed="'+(ui.yMeet?'false':'true')+'">非表示</button></div></div>';
+  h+='<div class="yr">';
+  for(var i=0;i<12;i++){
+    var m=(3+i)%12, yy=i<9?y:y+1, pre=yy+'-'+pad(m+1)+'-';
+    var items=[];
+    S.terms.forEach(function(t){if(t.start.indexOf(pre)===0)items.push({d:t.start,t:t.name+' 開始',k:'term'});if(t.end.indexOf(pre)===0)items.push({d:t.end,t:t.name+' 終了',k:'term'});});
+    S.events.forEach(function(e){if(e.date&&e.date.indexOf(pre)===0&&(ui.yMeet||e.kind!=='meeting'))items.push({d:e.date,e:e.end,t:e.title+(e.kind==='meeting'&&e.time?'（'+e.time+'）':''),k:e.kind});});
+    items.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0;});
+    var cnt=0;for(var d=pre+'01';d.indexOf(pre)===0;d=addDays(d,1)){var inf=D.dayInfo.get(d);if(inf&&inf.school)cnt++;}
+    h+='<section class="ym"><h3><span>'+(m+1)+'月</span><span class="muted small">授業日 '+cnt+'日</span></h3><ul>'+(items.length?items.map(function(it){return '<li class="k-'+it.k+(it.k==='term'?' term':'')+'"><span class="d">'+mdw(it.d)+(it.e&&it.e>it.d?'〜':'')+'</span><span class="t">'+esc(it.t)+(it.e&&it.e>it.d?'（〜'+md(it.e)+'）':'')+'</span></li>';}).join(''):'<li><span class="d"></span><span class="t muted">予定なし</span></li>')+'</ul></section>';
+  }
+  return h+'</div><p class="note">行事・休業日は［設定 › 行事・休業日］で登録します。Googleカレンダーからの取り込みは本番版で行います。</p>';
+};
+VIEWS.stats=function(){
+  var ws=mondayOf(TODAY), wl=weekLoad(ws), h='';
+  // weekly load chart
+  var weeks=[], s=mondayOf(S.year+'-04-01');
+  for(var w=s;w<=(S.year+1)+'-03-31';w=addDays(w,7)){var x=weekLoad(w);weeks.push({w:w,n:x.total});}
+  var max=Math.max(20,Math.ceil(Math.max.apply(null,weeks.map(function(q){return q.n;}))/5)*5);
+  var W=760,H=150,L=28,B=22,bw=(W-L-4)/weeks.length;
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="週ごとの担当コマ数">';
+  for(var t=0;t<=max;t+=5){var yy=H-B-(H-B-8)*t/max;svg+='<line x1="'+L+'" x2="'+W+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-4)+'" y="'+(yy+3)+'" text-anchor="end">'+t+'</text>';}
+  var lastM=-1;
+  weeks.forEach(function(q,i){
+    var bh=(H-B-8)*q.n/max, x=L+2+i*bw, cur=q.w===ws;
+    svg+='<rect x="'+(x+1)+'" y="'+(H-B-bh)+'" width="'+Math.max(1,bw-2)+'" height="'+bh+'" rx="1.5" fill="'+(cur?'var(--warn)':'var(--accent)')+'" opacity="'+(cur?1:.75)+'"><title>'+md(q.w)+'の週：'+q.n+'コマ</title></rect>';
+    var m=fromISO(q.w).getMonth();if(m!==lastM){lastM=m;svg+='<text x="'+x+'" y="'+(H-6)+'">'+(m+1)+'月</text>';}
+  });
+  svg+='</svg>';
+  h+='<section class="panel"><header><h2>自分の持ちコマ数</h2><p>振替・補講で増えたコマと、行事で減ったコマを含む実際の担当数</p></header>';
+  h+='<div class="kpis"><div class="kpi"><div class="l">今週（'+md(ws)+'〜）</div><div class="v">'+wl.total+'<small>コマ</small></div></div><div class="kpi"><div class="l">基本時間割</div><div class="v">'+wl.basic+'<small>コマ</small></div></div><div class="kpi"><div class="l">振替先・補講</div><div class="v">+'+wl.extra+'</div></div><div class="kpi"><div class="l">振替で移動</div><div class="v">−'+wl.moved+'</div></div></div>';
+  h+='<div class="scroll">'+svg+'</div><p class="note">棒は週ごとの担当コマ数。今週は橙色。行事や考査のある週は低くなります。</p></section>';
+  // course table
+  var rows=S.courses.map(function(c){var st=D.stats.get(c.id), sj=subj(c.subjectId), std=standardOf(sj), proj=st.count+st.planned;return {c:c,sj:sj,st:st,std:std,proj:proj,diff:proj-std};});
+  h+='<section class="panel"><header><h2>科目×クラス別</h2><p>標準時数＝単位数×35（科目ごとに修正可）。見込み＝実施＋残りの予定</p></header><div class="scroll"><table class="t"><thead><tr><th>科目</th><th>クラス</th><th class="num">標準時数</th><th class="num">実施</th><th class="num">残り予定</th><th class="num">見込み</th><th class="num">差</th><th style="min-width:160px">進み具合</th><th>内訳</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var mx=Math.max(r.std,r.proj,1);
+    h+='<tr><td><span class="sw" style="--c:'+esc(r.sj.color)+'"></span> '+esc(r.sj.name)+'</td><td>'+esc(klass(r.c.classId).name)+'</td><td class="num">'+r.std+'</td><td class="num"><b>'+r.st.count+'</b></td><td class="num">'+r.st.planned+'</td><td class="num">'+r.proj+'</td><td class="num '+(r.diff<0?'diff-neg':'diff-pos')+'">'+(r.diff>0?'+':'')+r.diff+'</td>'+
+      '<td><div class="meter" title="実施 '+r.st.count+' / 見込み '+r.proj+' / 標準 '+r.std+'"><i class="m-plan" style="width:'+(100*r.proj/mx)+'%"></i><i class="m-done" style="width:'+(100*r.st.count/mx)+'%"></i><span class="m-std" style="left:calc('+(100*r.std/mx)+'% - 1px)"></span></div></td>'+
+      '<td class="small muted">'+[r.st.notdone?'未実施'+r.st.notdone:'',r.st.self?'自習'+r.st.self:'',r.st.sub?'代講'+r.st.sub:'',r.st.makeup?'補講'+r.st.makeup:'',r.st.moved?'振替'+r.st.moved:''].filter(Boolean).join('・')+'</td></tr>';
+  });
+  h+='</tbody></table></div><div class="legend"><span><i style="background:var(--accent)"></i>実施</span><span><i style="background:color-mix(in srgb,var(--accent) 35%,var(--surface-2))"></i>残りの予定</span><span><i style="background:var(--ink);width:3px"></i>標準時数</span></div>'+(S.settings.countSelfStudy?'<p class="note">自習・代講は実施に数えています（設定で変更できます）。</p>':'<p class="note">自習・代講は実施に数えていません。</p>')+'</section>';
+  // period table
+  var ranges=[];
+  if(ui.statsMode==='term')ranges=S.terms.map(function(t){return {n:t.name,s:t.start,e:t.end};});
+  else if(ui.statsMode==='exam')ranges=S.exams.map(function(t){return {n:t.name,s:t.start,e:t.end};});
+  else for(var i=0;i<12;i++){var m=(3+i)%12,yy=i<9?S.year:S.year+1;ranges.push({n:(m+1)+'月',s:yy+'-'+pad(m+1)+'-01',e:toISO(new Date(yy,m+1,0))});}
+  var cnt=function(cid,r){var a=0,p=0;D.lessons.forEach(function(l){if(l.cid===cid&&l.date>=r.s&&l.date<=r.e){if(counted(l))a++;else if(l.status==='planned')p++;}});return [a,p];};
+  h+='<section class="panel"><header><h2>期間別</h2><p>数字＝実施コマ数、（＋）＝その期間に残っている予定</p></header><div class="bar"><div class="seg">'+[['term','学期'],['exam','考査区間'],['month','月']].map(function(x){return '<button data-act="stats-mode" data-m="'+x[0]+'" aria-pressed="'+(ui.statsMode===x[0])+'">'+x[1]+'</button>';}).join('')+'</div></div>';
+  if(!ranges.length)h+='<p class="muted">考査区間が登録されていません。［設定 › 基本］で登録できます。</p>';
+  else{
+    h+='<div class="scroll"><table class="t"><thead><tr><th>授業</th>'+ranges.map(function(r){return '<th class="num" title="'+md(r.s)+'〜'+md(r.e)+'">'+esc(r.n)+'</th>';}).join('')+'<th class="num">計</th></tr></thead><tbody>';
+    S.courses.forEach(function(c){
+      var tot=0;h+='<tr><td style="white-space:nowrap"><span class="sw" style="--c:'+esc(subj(c.subjectId).color)+'"></span> '+esc(courseLabel(c))+'</td>';
+      ranges.forEach(function(r){var v=cnt(c.id,r);tot+=v[0];h+='<td class="num">'+v[0]+(v[1]?' <span class="muted small">(+'+v[1]+')</span>':'')+'</td>';});
+      h+='<td class="num"><b>'+tot+'</b></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  return h+'</section>';
+};
+function progressOf(c){
+  var us=unitsOf(c.subjectId), idx={}, consumed=us.map(function(){return 0;});
+  us.forEach(function(u,i){idx[u.id]=i;});
+  var ls=D.lessons.filter(function(l){return l.cid===c.id&&counted(l);}).sort(cmpLesson);
+  var cur=-1,lastMemo=null,lastTagged=null;
+  ls.forEach(function(l){
+    var r=getRec(l),u=r.unitId;
+    if(!u){var pf=planFor(l);if(pf&&pf.row)u=pf.row.unitId;}
+    if(u&&idx[u]!=null){consumed[idx[u]]++;cur=idx[u];lastTagged=l;}
+    if(r.memo)lastMemo={l:l,m:r.memo};
+  });
+  var total=us.reduce(function(a,u){return a+Number(u.plan||0);},0), cover=0, used=0;
+  if(cur>=0){for(var i=0;i<cur;i++){cover+=Number(us[i].plan||0);}cover+=Math.min(consumed[cur],Number(us[cur].plan||0));for(var j=0;j<=cur;j++)used+=consumed[j];}
+  return {us:us,consumed:consumed,cur:cur,total:total,cover:cover,used:used,behind:used-cover,done:ls.length,lastMemo:lastMemo,lastTagged:lastTagged};
+}
+VIEWS.progress=function(){
+  var subs=S.subjects.filter(function(s){return S.courses.some(function(c){return c.subjectId===s.id;});});
+  if(!subs.length)return '<div class="panel"><p>担当授業が登録されていません。［設定 › 科目・クラス］で登録してください。</p></div>';
+  if(!ui.progSubj||!subs.some(function(s){return s.id===ui.progSubj;}))ui.progSubj=subs[0].id;
+  var sj=subj(ui.progSubj), us=unitsOf(sj.id), cs=S.courses.filter(function(c){return c.subjectId===sj.id;});
+  var h='<div class="bar"><h2>授業進度</h2><div class="seg">'+subs.map(function(s){return '<button data-act="prog-subj" data-id="'+s.id+'" aria-pressed="'+(s.id===sj.id)+'">'+esc(s.name)+'</button>';}).join('')+'</div></div>';
+  h=examSection()+h;
+  h+='<section class="panel"><header><h2>'+esc(sj.name)+'：クラス間の進度</h2><p>授業ごとに記録した単元から、計画（単元ごとの配当コマ数）との差を出します</p></header>';
+  if(!us.length)h+='<p class="muted">単元が登録されていません。下の年間指導計画に単元を追加してください。</p>';
+  else{
+    h+='<div class="scroll"><table class="t"><thead><tr><th>クラス</th><th class="num">実施</th><th>現在の単元</th><th style="min-width:200px">計画上の位置</th><th>計画比</th><th>直近の記録</th></tr></thead><tbody>';
+    cs.forEach(function(c){
+      var p=progressOf(c), total=Math.max(p.total,1), acc=0, ticks='';
+      p.us.forEach(function(u,i){acc+=Number(u.plan||0);if(i<p.us.length-1)ticks+='<span class="tick" style="left:'+(100*acc/total)+'%"></span>';});
+      var st=p.cur<0?'<span class="pill">未記録</span>':(p.behind>0?'<span class="pill warn">'+p.behind+'コマ遅れ</span>':(p.behind<0?'<span class="pill good">'+(-p.behind)+'コマ先行</span>':'<span class="pill good">計画どおり</span>'));
+      h+='<tr><td style="white-space:nowrap">'+esc(klass(c.classId).name)+'</td><td class="num">'+p.done+'</td><td>'+(p.cur>=0?esc(p.us[p.cur].name)+' <span class="muted small">'+p.consumed[p.cur]+'/'+p.us[p.cur].plan+'</span>':'—')+'</td>'+
+        '<td><div class="pbar" style="--c:'+esc(sj.color)+'" title="内容の到達 '+p.cover+' / 使ったコマ '+p.used+' / 計画全体 '+p.total+'"><span class="fill" style="width:'+(100*p.cover/total)+'%"></span>'+ticks+'<span class="mk" style="left:calc('+(100*Math.min(p.used,total)/total)+'% - 1px)"></span></div></td>'+
+        '<td>'+st+'</td><td class="small">'+(p.lastMemo?'<span class="muted">'+md(p.lastMemo.l.date)+'</span> '+esc(p.lastMemo.m):'<span class="muted">—</span>')+'</td></tr>';
+    });
+    h+='</tbody></table></div><div class="legend"><span><i style="background:color-mix(in srgb,'+esc(sj.color)+' 55%,var(--surface-2))"></i>計画上、内容がどこまで進んだか</span><span><i style="background:var(--ink);width:3px"></i>そこまでに使ったコマ数</span><span>縦の切れ目＝単元の区切り</span></div>';
+  }
+  h+='</section>';
+  h+='<section class="panel"><header><h2>年間指導計画（'+esc(sj.name)+'）</h2><p>単元と配当コマ数。合計 '+us.reduce(function(a,u){return a+Number(u.plan||0);},0)+'コマ／標準時数 '+standardOf(sj)+'</p></header>';
+  h+='<div class="scroll"><table class="t"><thead><tr><th>#</th><th>単元</th><th class="num">配当</th><th class="num">累計</th><th></th></tr></thead><tbody>';
+  var acc=0;
+  us.forEach(function(u,i){acc+=Number(u.plan||0);h+='<tr><td>'+(i+1)+'</td><td><input type="text" value="'+esc(u.name)+'" data-ch="unit" data-id="'+u.id+'" data-f="name" aria-label="単元名" style="width:100%"></td><td class="num"><input type="number" min="0" value="'+esc(u.plan)+'" data-ch="unit" data-id="'+u.id+'" data-f="plan" aria-label="配当コマ数"></td><td class="num">'+acc+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="unit-move" data-id="'+u.id+'" data-n="-1" aria-label="上へ">↑</button> <button class="btn sm" data-act="unit-move" data-id="'+u.id+'" data-n="1" aria-label="下へ">↓</button> <button class="btn sm danger" data-act="del-unit" data-id="'+u.id+'">削除</button></td></tr>';});
+  h+='</tbody></table></div><div class="form"><label class="field"><span>単元名</span><input type="text" id="nu-name" placeholder="例：電磁誘導"></label><label class="field"><span>配当コマ</span><input type="number" id="nu-plan" min="0" value="10"></label><button class="btn pri" data-act="add-unit">単元を追加</button></div></section>';
+  return h+planSection(sj);
+};
+function planSection(sj){
+  var ts=sortedTerms();if(!ts.length)return '';
+  if(!ui.planTerm||!ts.some(function(t){return t.id===ui.planTerm;})){var ct=termOf(TODAY)||ts.find(function(t){return t.start>TODAY;})||ts[0];ui.planTerm=ct.id;}
+  var t=ts.find(function(x){return x.id===ui.planTerm;}), rows=planRows(sj.id,t.id), us=unitsOf(sj.id), n=termCount(sj.id,t.id);
+  var cs=S.courses.filter(function(c){return c.subjectId===sj.id;});
+  var info=cs.map(function(c){
+    var raw={};D.lessons.forEach(function(l){if(l.cid===c.id&&l.termId===t.id&&l.ord)raw[l.ord]=l;});
+    var eff=effRows(c,t.id), byRow={}, next=null, adj=adjOf(c.id,t.id);
+    eff.forEach(function(e,k){var l=raw[k+1];if(l){byRow[e.row.id]=l;if(!next&&l.status==='planned')next=e.row.id;}});
+    return {c:c,count:Object.keys(raw).length,byRow:byRow,next:next,adj:adj};
+  });
+  var need=0;info.forEach(function(x){need=Math.max(need,x.count-x.adj.add.length+x.adj.skip.length);});
+  var at='data-sid="'+sj.id+'" data-tid="'+t.id+'"', ncol=4+cs.length;
+  var unitSel=function(cur,attrs,label){return '<select '+attrs+' aria-label="'+label+'"><option value="">—</option>'+us.map(function(u){return '<option value="'+u.id+'"'+(u.id===cur?' selected':'')+'>'+esc(u.name)+'</option>';}).join('')+'</select>';};
+  var dateCell=function(x,rid){
+    var l=x.byRow[rid];if(!l)return '<span class="muted">—</span>';
+    var done=l.status!=='planned', nx=x.next===rid;
+    return (done?'<span style="color:var(--good)">✓</span> ':'')+'<span class="'+(done?'':'muted')+(nx?' nx':'')+'">'+mdw(l.date)+' '+l.period+'限'+(nx?' 次回':'')+'</span>';
+  };
+  var ownRow=function(a,ci){
+    var x=info[ci], aat='data-cid="'+x.c.id+'" data-tid="'+t.id+'" data-aid="'+a.id+'"';
+    var r='<tr class="own'+(x.next===a.id?' hl':'')+'"><td class="small" style="white-space:nowrap"><b>'+esc(klass(x.c.classId).name)+'のみ</b></td><td>'+unitSel(a.unitId,'data-ch="lpa" '+aat+' data-f="unitId"','単元')+'</td><td><input type="text" value="'+esc(a.content)+'" placeholder="例：復習・小テスト" data-ch="lpa" '+aat+' data-f="content" aria-label="内容"></td>';
+    info.forEach(function(y,cj){r+='<td class="small" style="white-space:nowrap">'+(cj===ci?dateCell(x,a.id):'')+'</td>';});
+    return r+'<td><button class="btn sm danger" data-act="adj-del" '+aat+'>削除</button></td></tr>';
+  };
+  var addsAfter=function(aid){var r='';info.forEach(function(x,ci){x.adj.add.forEach(function(a){if(a.after===aid)r+=ownRow(a,ci);});});return r;};
+  var h='<section class="panel"><header><h2>学期ごとの授業計画（'+esc(sj.name)+'）</h2><p>第n時に何をするかを入力します。各クラスの学期内の授業に順に対応します（未実施・振替元の授業は数えません）。「調整」でクラスごとに省略や追加ができます</p></header>';
+  h+='<div class="bar"><div class="seg">'+ts.map(function(x){return '<button data-act="plan-term" data-id="'+x.id+'" aria-pressed="'+(x.id===t.id)+'">'+esc(x.name)+'</button>';}).join('')+'</div><span class="muted small">この学期の授業数（見込み）：'+info.map(function(x){return esc(klass(x.c.classId).name)+' '+x.count+'時間';}).join('、')+'</span></div>';
+  if(rows.length<need)h+='<p class="warnline small" style="margin:0">計画があと'+(need-rows.length)+'時間分足りません。「授業数に合わせて行を作る」で年間指導計画から単元を割り当てた行を追加できます。</p>';
+  h+='<div class="scroll"><table class="t lp"><thead><tr><th>時</th><th style="min-width:150px">単元</th><th style="min-width:220px">内容</th>'+cs.map(function(c){return '<th style="white-space:nowrap">'+esc(klass(c.classId).name)+'</th>';}).join('')+'<th></th></tr></thead><tbody>';
+  h+=addsAfter('');
+  rows.forEach(function(r,i){
+    var isNext=info.some(function(x){return x.next===r.id;});
+    h+='<tr'+(isNext?' class="hl"':'')+'><td style="white-space:nowrap"><b>第'+(i+1)+'時</b></td><td>'+unitSel(r.unitId,'data-ch="lp" '+at+' data-i="'+i+'" data-f="unitId"','第'+(i+1)+'時の単元')+'</td><td><input type="text" value="'+esc(r.content)+'" placeholder="例：p.84〜 例題3、実験の準備" data-ch="lp" '+at+' data-i="'+i+'" data-f="content" aria-label="第'+(i+1)+'時の内容"></td>';
+    info.forEach(function(x){
+      var cat='data-cid="'+x.c.id+'" data-tid="'+t.id+'" data-rid="'+r.id+'"';
+      if(x.adj.skip.indexOf(r.id)>=0)h+='<td class="small" style="white-space:nowrap"><span class="muted">省略</span> <button class="btn sm" data-act="adj-unskip" '+cat+'>戻す</button></td>';
+      else h+='<td class="small" style="white-space:nowrap">'+dateCell(x,r.id)+' <button class="btn sm" data-act="adj" '+cat+' title="'+esc(klass(x.c.classId).name)+'だけ調整">調整</button></td>';
+    });
+    h+='<td style="white-space:nowrap"><button class="btn sm" data-act="lp-ins" '+at+' data-i="'+i+'" title="全クラス共通でこの下に1時間追加">＋下に挿入</button> <button class="btn sm danger" data-act="lp-del" '+at+' data-i="'+i+'">削除</button></td></tr>';
+    h+=addsAfter(r.id);
+  });
+  var ids={};rows.forEach(function(r){ids[r.id]=1;});
+  info.forEach(function(x,ci){x.adj.add.forEach(function(a){if(a.after&&!ids[a.after])h+=ownRow(a,ci);});});
+  if(!rows.length)h+='<tr><td colspan="'+ncol+'" class="muted">この学期の計画はまだありません。</td></tr>';
+  h+='</tbody></table></div><div class="bar"><button class="btn" data-act="lp-add" '+at+'>＋ 1時間追加</button>'+(rows.length<need?'<button class="btn pri" data-act="lp-gen" '+at+'>授業数に合わせて行を作る（'+n+'時間）</button>':'')+'</div>';
+  h+='<p class="note">単元を記録しなかった授業は、この計画の単元で進んだものとして進度を計算します。行の挿入・削除・省略・追加をすると、それ以降の授業との対応が1時間ずつずれます。</p></section>';
+  return h;
+}
+function examOutlook(c,ex){
+  var ls=D.lessons.filter(function(l){return l.cid===c.id&&l.date>=ex.start&&l.date<=ex.end&&(counted(l)||l.status==='planned');}).sort(cmpLesson);
+  var remain=ls.filter(function(l){return l.status==='planned';}).length, units=[];
+  ls.forEach(function(l){var r=getRec(l),u=r.unitId?unitName(r.unitId):'';if(!u){var p=planFor(l);if(p&&p.row)u=unitName(p.row.unitId);}if(u&&units.indexOf(u)<0)units.push(u);});
+  var last=ls[ls.length-1], reach=last?planFor(last):null, est=null, behind=progressOf(c).behind;
+  if(last&&behind>0&&remain>0){var eff=effRows(c,last.termId),e=eff[Math.max(0,last.ord-1-behind)];if(e)est={label:e.own?'このクラスのみ':'第'+e.n+'時',row:e.row};}
+  return {n:ls.length,remain:remain,units:units,reach:reach,est:est,behind:behind};
+}
+function examSection(){
+  var h='<section class="panel"><header><h2>考査までの見通し</h2>';
+  if(!S.exams.length)return h+'</header><p class="muted">考査区間が登録されていません。［設定 › 基本・学期］で登録できます。</p></section>';
+  var exs=S.exams.slice().sort(function(a,b){return a.start<b.start?-1:1;});
+  if(!ui.examId||!exs.some(function(e){return e.id===ui.examId;}))ui.examId=(exs.find(function(e){return e.end>=TODAY;})||exs[exs.length-1]).id;
+  var ex=exs.find(function(e){return e.id===ui.examId;});
+  h+='<p>'+mdw(ex.start)+'〜'+mdw(ex.end)+'。区間の最終日までに残っている授業と、計画上どこまで進むか</p></header>';
+  h+='<div class="bar"><div class="seg">'+exs.map(function(e){return '<button data-act="exam-sel" data-id="'+e.id+'" aria-pressed="'+(e.id===ex.id)+'">'+esc(e.name)+'</button>';}).join('')+'</div></div>';
+  h+='<div class="scroll"><table class="t"><thead><tr><th>授業</th><th class="num">残り</th><th class="num">区間内</th><th>計画上の到達</th><th>遅れを考えた見込み</th><th>試験範囲の目安（単元）</th></tr></thead><tbody>';
+  var any=false;
+  S.courses.forEach(function(c){
+    if(!unitsOf(c.subjectId).length)return;any=true;
+    var o=examOutlook(c,ex);
+    h+='<tr><td style="white-space:nowrap"><span class="sw" style="--c:'+esc(subj(c.subjectId).color)+'"></span> '+esc(courseLabel(c))+'</td><td class="num"><b>'+o.remain+'</b>コマ</td><td class="num">'+o.n+'</td>'+
+      '<td>'+(o.reach&&o.reach.row?esc(o.reach.label)+' '+esc(planText(o.reach)):'<span class="muted">計画なし</span>')+'</td>'+
+      '<td>'+(o.est?'<span class="warnline">'+o.behind+'コマ遅れ</span> → '+esc(o.est.label)+' '+esc(o.est.row.content||unitName(o.est.row.unitId)):(o.behind>0&&!o.remain?'<span class="warnline">'+o.behind+'コマ遅れ</span>':'<span class="muted">計画どおり</span>'))+'</td>'+
+      '<td class="small">'+(o.units.length?esc(o.units.join('、')):'—')+'</td></tr>';
+  });
+  if(!any)h+='<tr><td colspan="6" class="muted">単元が登録された授業がありません。</td></tr>';
+  return h+'</tbody></table></div><p class="note">「残り」は今日以降の予定コマ数。試験範囲の目安は、区間内の授業（記録した単元、なければ計画の単元）から出しています。</p></section>';
+}
+VIEWS.todo=function(){
+  var list=S.todos.slice().sort(function(a,b){return (a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:1);});
+  var h='<section class="panel"><header><h2>ToDo・提出物の締切</h2><p>締切日はカレンダーにも表示されます</p></header>';
+  h+='<div class="form"><label class="field" style="flex:1 1 240px"><span>内容</span><input type="text" id="nt-title" placeholder="例：成績一覧表を教務に提出"></label><label class="field"><span>締切日</span><input type="date" id="nt-due" value="'+TODAY+'"></label><button class="btn pri" data-act="add-todo">追加</button></div>';
+  h+='<ul class="todos">'+(list.length?list.map(function(t){
+    var cls='due', lab=t.due?mdw(t.due):'締切なし';
+    if(!t.done&&t.due){if(t.due<TODAY){cls+=' over';lab+=' 期限切れ';}else if(t.due<=addDays(TODAY,3)){cls+=' soon';lab+=t.due===TODAY?' 今日':' まもなく';}}
+    return '<li class="'+(t.done?'done':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' data-ch="todo-done" data-id="'+t.id+'" aria-label="完了"><span class="tt">'+esc(t.title)+'</span><span class="'+cls+'">'+lab+'</span><button class="btn sm danger" data-act="del-todo" data-id="'+t.id+'">削除</button></li>';
+  }).join(''):'<li class="muted">ToDoはありません。</li>')+'</ul></section>';
+  return h;
+};
+VIEWS.setup=function(){
+  var tabs=[['basic','基本・学期'],['subjects','科目・クラス'],['timetable','基本時間割'],['events','行事・休業日'],['data','データ・連携']];
+  var h='<div class="bar"><h2>設定</h2><div class="seg">'+tabs.map(function(t){return '<button data-act="setup-tab" data-t="'+t[0]+'" aria-pressed="'+(ui.setupTab===t[0])+'">'+t[1]+'</button>';}).join('')+'</div></div>';
+  return h+SETUP[ui.setupTab]();
+};
+var SETUP={};
+SETUP.basic=function(){
+  var st=S.settings, h='<div class="grid2"><section class="panel"><header><h2>基本</h2><p>'+S.year+'年度</p></header>';
+  h+='<div class="form"><label class="field"><span>1日の時限数</span><select data-ch="set" data-k="periods">'+[1,2,3,4,5,6,7,8].map(function(n){return '<option'+(st.periods===n?' selected':'')+'>'+n+'</option>';}).join('')+'</select></label></div>';
+  h+='<label class="chk"><input type="checkbox" data-ch="set" data-k="saturday" '+(st.saturday?'checked':'')+'> 土曜日にも授業がある</label>';
+  h+='<label class="chk"><input type="checkbox" data-ch="set" data-k="autoDone" '+(st.autoDone?'checked':'')+'> 過ぎた授業は記録しなくても「実施」とみなす</label>';
+  h+='<label class="chk"><input type="checkbox" data-ch="set" data-k="countSelfStudy" '+(st.countSelfStudy?'checked':'')+'> 自習・代講を実施コマ数に数える</label>';
+  h+='<p class="note">「実施とみなす」をオンにすると、記録が必要なのは振替・自習・代講・未実施などの例外だけになります。</p>';
+  h+='<div class="field"><span>時限の開始時刻（「今日」の次の授業表示と、Googleカレンダーへの書き出しに使います）</span><div class="form">';
+  for(var p=1;p<=st.periods;p++)h+='<label class="field"><span>'+p+'限</span><input type="time" value="'+esc((st.periodTimes||[])[p-1]||'')+'" data-ch="ptime" data-p="'+p+'"></label>';
+  h+='<label class="field"><span>1コマの長さ（分）</span><input type="number" min="10" max="120" value="'+esc(st.periodMinutes)+'" data-ch="set" data-k="periodMinutes"></label></div></div></section>';
+  h+='<section class="panel"><header><h2>学期</h2><p>この期間に基本時間割が展開されます</p></header>'+rangeTable('term',S.terms)+'</section></div>';
+  h+='<section class="panel"><header><h2>定期考査区間</h2><p>期間別集計の区切りに使います</p></header>'+rangeTable('exam',S.exams)+'</section>';
+  return h;
+};
+function rangeTable(kind,arr){
+  var h='<div class="scroll"><table class="t"><thead><tr><th>名前</th><th>開始</th><th>終了</th><th></th></tr></thead><tbody>';
+  arr.forEach(function(t){h+='<tr><td><input type="text" value="'+esc(t.name)+'" data-ch="'+kind+'" data-id="'+t.id+'" data-f="name" aria-label="名前"></td><td><input type="date" value="'+t.start+'" data-ch="'+kind+'" data-id="'+t.id+'" data-f="start" aria-label="開始日"></td><td><input type="date" value="'+t.end+'" data-ch="'+kind+'" data-id="'+t.id+'" data-f="end" aria-label="終了日"></td><td><button class="btn sm danger" data-act="del-'+kind+'" data-id="'+t.id+'">削除</button></td></tr>';});
+  return h+'</tbody></table></div><div><button class="btn" data-act="add-'+kind+'">＋ 追加</button></div>';
+}
+SETUP.subjects=function(){
+  var h='<section class="panel"><header><h2>科目</h2><p>略称と色は時間割・カレンダーに表示されます。標準時数を空欄にすると単位数×35で計算します</p></header><div class="scroll"><table class="t"><thead><tr><th>科目名</th><th>略称</th><th class="num">単位数</th><th class="num">標準時数</th><th>色</th><th></th></tr></thead><tbody>';
+  S.subjects.forEach(function(s){
+    h+='<tr><td><input type="text" value="'+esc(s.name)+'" data-ch="subj" data-id="'+s.id+'" data-f="name" aria-label="科目名"></td><td><input type="text" value="'+esc(s.abbr)+'" data-ch="subj" data-id="'+s.id+'" data-f="abbr" aria-label="略称" style="width:5em"></td><td class="num"><input type="number" min="0" value="'+esc(s.credits)+'" data-ch="subj" data-id="'+s.id+'" data-f="credits" aria-label="単位数"></td><td class="num"><input type="number" min="0" value="'+(s.standard==null?'':esc(s.standard))+'" placeholder="'+(Number(s.credits||0)*35)+'" data-ch="subj" data-id="'+s.id+'" data-f="standard" aria-label="標準時数"></td><td><span class="sw" style="--c:'+esc(s.color)+'"></span> <select data-ch="subj" data-id="'+s.id+'" data-f="color" aria-label="色">'+PALETTE.map(function(p){return '<option value="'+p[1]+'"'+(p[1]===s.color?' selected':'')+'>'+p[0]+'</option>';}).join('')+'</select></td><td><button class="btn sm danger" data-act="del-subj" data-id="'+s.id+'">削除</button></td></tr>';
+  });
+  h+='</tbody></table></div><div class="form"><label class="field"><span>科目名</span><input type="text" id="ns-name" placeholder="例：地学基礎"></label><label class="field"><span>略称</span><input type="text" id="ns-abbr" placeholder="地基" style="width:5em"></label><label class="field"><span>単位数</span><input type="number" id="ns-cr" min="0" value="2"></label><button class="btn pri" data-act="add-subj">科目を追加</button></div><p class="note">色は色覚の多様性に配慮した配色から選びます。色だけでなく略称でも区別できます。</p></section>';
+  h+='<div class="grid2"><section class="panel"><header><h2>クラス</h2></header><ul class="todos">'+S.classes.map(function(c){return '<li><input type="text" value="'+esc(c.name)+'" data-ch="cls" data-id="'+c.id+'" aria-label="クラス名" style="flex:1"><button class="btn sm danger" data-act="del-cls" data-id="'+c.id+'">削除</button></li>';}).join('')+'</ul><div class="form"><label class="field"><span>クラス名</span><input type="text" id="nc-name" placeholder="例：2年3組"></label><button class="btn pri" data-act="add-cls">クラスを追加</button></div></section>';
+  h+='<section class="panel"><header><h2>担当授業</h2><p>科目×クラスの組み合わせ。時間割にはこれを入れます</p></header><ul class="todos">'+S.courses.map(function(c){return '<li><span class="sw" style="--c:'+esc(subj(c.subjectId).color)+'"></span><span class="tt">'+esc(courseFull(c))+'</span><button class="btn sm danger" data-act="del-course" data-id="'+c.id+'">削除</button></li>';}).join('')+'</ul>';
+  h+='<div class="form"><label class="field"><span>科目</span><select id="nk-s">'+S.subjects.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>';}).join('')+'</select></label><label class="field"><span>クラス</span><select id="nk-c">'+S.classes.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'</select></label><button class="btn pri" data-act="add-course">担当授業を追加</button></div><p class="note">生徒の氏名などの個人情報は登録しません。</p></section></div>';
+  return h;
+};
+SETUP.timetable=function(){
+  if(!S.terms.length)return '<div class="panel"><p>先に［基本・学期］で学期を登録してください。</p></div>';
+  if(!ui.ttTerm||!S.terms.some(function(t){return t.id===ui.ttTerm;}))ui.ttTerm=S.terms[0].id;
+  var tt=S.timetable[ui.ttTerm]||{}, n=S.settings.saturday?6:5, P=S.settings.periods;
+  var h='<section class="panel"><header><h2>基本時間割</h2><p>学期ごとに入力すると、学期の授業日へ自動で展開されます。行事・休業日のコマは自動で除かれます</p></header><div class="bar"><div class="seg">'+S.terms.map(function(t){return '<button data-act="tt-term" data-id="'+t.id+'" aria-pressed="'+(t.id===ui.ttTerm)+'">'+esc(t.name)+'</button>';}).join('')+'</div><span class="sp"></span><button class="btn" data-act="tt-copy">この時間割を他の学期にもコピー</button></div>';
+  h+='<div class="scroll"><table class="tt"><thead><tr><th></th>';
+  for(var w=1;w<=n;w++)h+='<th>'+WD[w]+'</th>';
+  h+='</tr></thead><tbody>';
+  for(var p=1;p<=P;p++){
+    h+='<tr><th>'+p+'</th>';
+    for(var w2=1;w2<=n;w2++){
+      var v=tt[w2+'-'+p]||'', col=v&&D.courseById.has(v)?subj(D.courseById.get(v).subjectId).color:'';
+      h+='<td><select data-ch="tt" data-cell="'+w2+'-'+p+'" style="--c:'+(col||'var(--line)')+'" aria-label="'+WD[w2]+'曜'+p+'限"><option value="">—</option>'+S.courses.map(function(c){return '<option value="'+c.id+'"'+(c.id===v?' selected':'')+'>'+esc(courseLabel(c))+'</option>';}).join('')+'</select></td>';
+    }
+    h+='</tr>';
+  }
+  var cells=Object.keys(tt).filter(function(k){return tt[k];}).length;
+  return h+'</tbody></table></div><p class="note">この学期の週あたり担当：'+cells+'コマ</p></section>';
+};
+SETUP.events=function(){
+  var P=S.settings.periods, list=S.events.slice().sort(function(a,b){return a.date<b.date?-1:1;});
+  var h='<section class="panel"><header><h2>行事・休業日を追加</h2><p>「休業日」「行事」の日は授業が自動で除かれます。「会議・予定」は授業に影響しません</p></header>';
+  h+='<div class="form"><label class="field"><span>開始日</span><input type="date" id="ne-date" value="'+TODAY+'"></label><label class="field"><span>終了日（複数日のとき）</span><input type="date" id="ne-end"></label><label class="field" style="flex:1 1 200px"><span>名前</span><input type="text" id="ne-title" placeholder="例：球技大会"></label><label class="field"><span>種類</span><select id="ne-kind"><option value="event">行事（授業なし）</option><option value="holiday">休業日</option><option value="meeting">会議・予定</option></select></label><label class="field"><span>時刻（会議・予定）</span><input type="text" id="ne-time" placeholder="15:40" style="width:6em"></label></div>';
+  h+='<div class="form"><span class="small muted" style="font-weight:700">行事で授業がなくなる時限：</span><label class="chk"><input type="checkbox" id="ne-all" checked> 全時限</label>';
+  for(var p=1;p<=P;p++)h+='<label class="chk"><input type="checkbox" class="ne-p" value="'+p+'"> '+p+'限</label>';
+  h+='<span class="sp"></span><button class="btn pri" data-act="add-event">追加</button></div>';
+  if(HOLIDAYS[S.year])h+='<div><button class="btn" data-act="add-holidays">'+S.year+'年度の祝日をまとめて追加</button></div>';
+  h+='</section><section class="panel"><header><h2>登録済み（'+list.length+'件）</h2></header><div class="scroll"><table class="t"><thead><tr><th>日付</th><th>名前</th><th>種類</th><th>時限・時刻</th><th></th></tr></thead><tbody>';
+  list.forEach(function(e){
+    var g=e.src==='google';
+    var kindCell=g?'<select data-ch="gkind" data-gid="'+esc(e.gid)+'" aria-label="種類">'+Object.keys(KIND).map(function(k){return '<option value="'+k+'"'+(k===e.kind?' selected':'')+'>'+KIND[k]+'</option>';}).join('')+'</select>':KIND[e.kind];
+    h+='<tr><td style="white-space:nowrap">'+mdw(e.date)+(e.end&&e.end>e.date?' 〜 '+mdw(e.end):'')+'</td><td>'+esc(e.title)+(g?' <span class="pill">Google</span>':'')+'</td><td>'+kindCell+'</td><td class="small">'+(e.kind==='event'?(e.block==='all'?'全時限':e.block.join('・')+'限'):(e.kind==='meeting'?esc(e.time):''))+'</td><td>'+(g?'<span class="small muted">Googleで編集</span>':'<button class="btn sm danger" data-act="del-event" data-id="'+e.id+'">削除</button>')+'</td></tr>';
+  });
+  return h+'</tbody></table></div></section>';
+};
+SETUP.data=function(){
+  var h='<div class="grid2"><section class="panel"><header><h2>保存先</h2></header><p>'+(G.enabled?'データは<b>この端末のブラウザ</b>に保存し、Googleに接続しているあいだは<b>Googleドライブ</b>にも保存します。通信がないときも記録でき、つながったときに同期します。':'試作版では、データを<b>この端末のブラウザ</b>に保存しています。')+(saveOk?'<span class="save-ok">保存できています</span>':'<span class="save-ng warnline">このブラウザでは保存できません（プライベートモードなど）。下の「書き出し」で控えを取ってください</span>')+'</p>'+(G.enabled?'':'<p class="note">ほかの端末やブラウザとは同期されません。本番版ではGoogleドライブに保存し、PCとスマホで自動同期します。</p>')+'</section>';
+  h+=googlePanel()+'</div>';
+  if(store.backup)h+='<section class="panel"><header><h2>同期前の控え</h2><p>'+new Date(store.backup.at).toLocaleString('ja-JP')+'、Googleドライブの内容で上書きする前の'+store.backup.year+'年度のデータ</p></header><div>'+dangerBtn('restore-backup','この控えに戻す')+'</div></section>';
+  h+='<div class="grid2"><section class="panel"><header><h2>書き出し（控え）</h2><p>全年度のデータをテキストでコピーします</p></header><textarea id="ex-text" rows="5" readonly>'+esc(JSON.stringify(store))+'</textarea><div class="bar"><button class="btn pri" data-act="export-copy">コピー</button><span id="ex-msg" class="small muted"></span></div></section>';
+  h+='<section class="panel"><header><h2>読み込み</h2><p>書き出したテキストを貼り付けるか、ファイルを選びます。今のデータは置き換わります</p></header><input type="file" id="im-file" accept=".json,application/json,text/plain" data-ch="im-file"><textarea id="im-text" rows="4" placeholder="ここに貼り付け"></textarea><div class="bar"><button class="btn" data-act="import">読み込む（今のデータを置き換え）</button><span id="im-msg" class="small"></span></div></section></div>';
+  h+='<section class="panel"><header><h2>年度・初期化</h2></header><div class="bar">';
+  h+='<button class="btn" data-act="new-year">'+(S.year+1)+'年度を作成（時間割・科目・指導計画を引き継ぐ）</button>';
+  h+=dangerBtn('reset-empty',S.demo?'サンプルを消して空の状態から始める':'この年度を空の状態に戻す');
+  h+=dangerBtn('load-demo','サンプルデータを読み込む');
+  h+='</div><p class="note">新年度には学期（日付を1年後へ）・科目・クラス・担当授業・基本時間割・年間指導計画・学期ごとの授業計画を引き継ぎます。授業の記録・行事・ToDoは引き継ぎません。</p></section>';
+  return h;
+};
+function dangerBtn(k,label){var a=ui.armed===k;return '<button class="btn danger'+(a?' armed':'')+'" data-act="danger" data-do="'+k+'">'+(a?'もう一度押すと実行します':esc(label))+'</button>';}
+
+/* ---------- dialogs ---------- */
+function openDlg(kind,arg){ui.dlg={kind:kind,arg:arg};renderDlg();}
+function closeDlg(){ui.dlg=null;renderDlg();}
+var dlgShown=null;
+function renderDlg(){
+  var el=document.getElementById('dlg'), root=document.documentElement;
+  if(!ui.dlg){el.innerHTML='';dlgShown=null;root.classList.remove('dlg-open');return;}
+  var body=DLG[ui.dlg.kind](ui.dlg.arg);
+  if(!body){ui.dlg=null;el.innerHTML='';dlgShown=null;root.classList.remove('dlg-open');return;}
+  var prev=el.querySelector('.dlg'), same=dlgShown===ui.dlg, top=prev&&same?prev.scrollTop:0;
+  el.innerHTML='<div class="dlg-back" data-act="dlg-back"><div class="dlg" role="dialog" aria-modal="true">'+body+'</div></div>';
+  root.classList.add('dlg-open');
+  var nd=el.querySelector('.dlg');
+  if(same){nd.scrollTop=top;}
+  else{var f=el.querySelector('[autofocus]');if(f)f.focus({preventScroll:true});}
+  dlgShown=ui.dlg;
+}
+var DLG={};
+DLG.lesson=function(key){
+  var l=findLesson(key);if(!l)return null;
+  var c=l.course, sj=subj(c.subjectId), r=getRec(l), P=S.settings.periods;
+  var h='<header><div><div class="muted">'+mdw(l.date)+' '+l.period+'限'+(l.src==='extra'?'・'+(l.kind==='makeup'?'補講・追加授業':'振替で移動した授業'):'')+'</div><h2><span class="sw" style="--c:'+esc(sj.color)+'"></span> '+esc(courseFull(c))+'</h2></div><button class="x" data-act="close" aria-label="閉じる">×</button></header>';
+  if(l.status==='moved'){
+    var mt=(r.moveTo||'|').split('|');
+    return h+'<div class="box"><p style="margin:0">この授業は <b>'+(mt[0]?mdw(mt[0]):'')+' '+mt[1]+'限</b> に振替済みです。</p><div><button class="btn" data-act="undo-move" data-key="'+esc(key)+'">振替を取り消す</button></div></div>';
+  }
+  var opts=l.src==='plan'?['done','notdone','self','sub']:['done','notdone'];
+  h+='<div class="field"><span>この授業の記録</span><div class="stbtns">'+opts.map(function(s){return '<button class="btn" data-act="set-status" data-key="'+esc(key)+'" data-st="'+s+'" aria-pressed="'+(l.status===s&&!!r.status)+'">'+ST[s].s+' '+ST[s].l+'</button>';}).join('')+'</div>';
+  h+='<p class="note">現在：<b>'+ST[l.status].l+'</b>'+(r.status?'（記録済み） <button class="btn sm" data-act="clear-status" data-key="'+esc(key)+'">記録を消す</button>':'（'+(l.status==='done'?'過ぎた授業のため自動で実施':'未記録')+'）')+'</p></div>';
+  // term plan
+  var pf=planFor(l);
+  if(pf){
+    h+='<div class="box"><span class="small muted" style="font-weight:700">学期の授業計画：'+pf.label+'（このクラスの学期'+pf.n+'回目）</span>'+(pf.row?'<p style="margin:0"><b>'+esc(unitName(pf.row.unitId)||'（単元未設定）')+'</b>'+(pf.row.content?'　'+esc(pf.row.content):'')+'</p><div><button class="btn sm" data-act="plan-done" data-key="'+esc(key)+'">計画どおり実施（単元も記録）</button></div>':'<p class="note">この時間の計画はまだ入力されていません。［進度］の「学期ごとの授業計画」で入力できます。</p>')+'</div>';
+  }
+  // move
+  h+='<div class="box"><span class="small muted" style="font-weight:700">振替・交換</span><div class="form"><label class="field"><span>移動先の日付</span><input type="date" id="mv-date" value="'+l.date+'" data-ch="mv"></label><label class="field"><span>時限</span><select id="mv-p" data-ch="mv">'+Array.from({length:P},function(_,i){return '<option'+(i+1===l.period?' selected':'')+'>'+(i+1)+'</option>';}).join('')+'</select></label><button class="btn" data-act="do-move" data-key="'+esc(key)+'">移動する</button></div><div id="mv-note" class="small"></div></div>';
+  // unit & memo
+  var us=unitsOf(c.subjectId);
+  h+='<label class="field"><span>単元</span><select data-ch="l-unit" data-key="'+esc(key)+'"><option value="">（未選択）</option>'+us.map(function(u){return '<option value="'+u.id+'"'+(u.id===r.unitId?' selected':'')+'>'+esc(u.name)+'</option>';}).join('')+'</select></label>';
+  h+='<label class="field"><span>授業メモ（扱った内容・ページ・次回やること）</span><textarea rows="3" data-ch="l-memo" data-key="'+esc(key)+'" placeholder="例：p.84〜88 例題3まで。次回は類題から">'+esc(r.memo||'')+'</textarea></label><p class="note">生徒の氏名や成績は書かないでください。</p>';
+  if(l.src==='extra')h+='<div>'+dangerBtn('del-extra','この追加授業を削除').replace('data-do="del-extra"','data-do="del-extra" data-key="'+esc(key)+'"')+'</div>';
+  return h+'<div class="bar"><span class="sp"></span><button class="btn pri" data-act="close" autofocus>閉じる</button></div>';
+};
+DLG.add=function(a){
+  if(!S.courses.length)return '<header><div><h2>補講・追加授業</h2></div><button class="x" data-act="close" aria-label="閉じる">×</button></header><p>担当授業が登録されていません。</p>';
+  return '<header><div><div class="muted">'+mdw(a.d)+' '+a.p+'限</div><h2>補講・追加授業を入れる</h2></div><button class="x" data-act="close" aria-label="閉じる">×</button></header><label class="field"><span>授業</span><select id="ad-c">'+S.courses.map(function(c){return '<option value="'+c.id+'">'+esc(courseFull(c))+'</option>';}).join('')+'</select></label><p class="note">追加した授業は実施コマ数に数えます。別の日の授業を移すときは、その授業を開いて「振替・交換」を使ってください。</p><div class="bar"><span class="sp"></span><button class="btn" data-act="close">やめる</button><button class="btn pri" data-act="add-confirm" data-d="'+a.d+'" data-p="'+a.p+'">追加する</button></div>';
+};
+
+/* ---------- moving ---------- */
+function moveOne(l,to,p){
+  if(l.src==='plan'){
+    var r=getRec(l);
+    S.extras.push({id:uid(),kind:'moved',fromKey:l.key,date:to,period:p,courseId:l.cid,unitId:r.unitId||'',memo:r.memo||''});
+    S.records[l.key]={status:'moved',moveTo:to+'|'+p};
+  }else{
+    var x=S.extras.find(function(e){return e.id===l.rec.id;});if(x){x.date=to;x.period=p;}
+  }
+}
+function undoMove(key){
+  var x=S.extras.find(function(e){return e.fromKey===key;});
+  S.extras=S.extras.filter(function(e){return e.fromKey!==key;});
+  delete S.records[key];
+  if(x&&(x.unitId||x.memo)){var r={};if(x.unitId)r.unitId=x.unitId;if(x.memo)r.memo=x.memo;S.records[key]=r;}
+}
+function moveNote(){
+  var el=document.getElementById('mv-note');if(!el||!ui.dlg)return;
+  var l=findLesson(ui.dlg.arg), to=document.getElementById('mv-date').value, p=Number(document.getElementById('mv-p').value);
+  if(!to){el.textContent='';return;}
+  if(to===l.date&&p===l.period){el.innerHTML='<span class="muted">移動先の日付か時限を変えてください。</span>';return;}
+  var info=D.dayInfo.get(to)||{}, msg=[];
+  if(!info.school)msg.push('<span class="warnline">'+(info.holiday?esc(info.holiday.title)+'の日です。':'授業日ではありません。')+'</span>');
+  else if(info.blocked&&info.blocked.get(p))msg.push('<span class="warnline">'+esc(info.blocked.get(p).title)+'の時限です。</span>');
+  var other=(D.bySlot.get(to+'|'+p)||[]).find(function(x){return x.status!=='moved'&&x.key!==l.key;});
+  if(other)msg.push('<label class="chk"><input type="checkbox" id="mv-swap" checked> 交換する：'+esc(courseFull(other.course))+' を '+mdw(l.date)+' '+l.period+'限へ移す</label>');
+  else msg.push('<span class="muted">'+mdw(to)+' '+p+'限は空いています。</span>');
+  el.innerHTML=msg.join('<br>');
+}
+
+DLG.adj=function(a){
+  var c=D.courseById.get(a.cid);if(!c)return null;
+  var rows=planRows(c.subjectId,a.tid), i=rows.findIndex(function(r){return r.id===a.rid;}), r=rows[i];if(!r)return null;
+  var us=unitsOf(c.subjectId), cn=klass(c.classId).name;
+  var h='<header><div><div class="muted">'+esc(subj(c.subjectId).name)+'・学期の授業計画</div><h2>'+esc(cn)+'だけ調整：第'+(i+1)+'時</h2></div><button class="x" data-act="close" aria-label="閉じる">×</button></header>';
+  h+='<p style="margin:0">共通の計画：<b>'+esc(unitName(r.unitId)||'（単元未設定）')+'</b>'+(r.content?'　'+esc(r.content):'')+'</p>';
+  h+='<div class="box"><span class="small muted" style="font-weight:700">'+esc(cn)+'では、この時間の後に1時間追加する</span><div class="form"><label class="field"><span>単元</span><select id="aj-unit"><option value="">—</option>'+us.map(function(u){return '<option value="'+u.id+'"'+(u.id===r.unitId?' selected':'')+'>'+esc(u.name)+'</option>';}).join('')+'</select></label><label class="field" style="flex:1 1 200px"><span>内容</span><input type="text" id="aj-content" placeholder="例：復習・小テスト" autofocus></label><button class="btn pri" data-act="adj-add" data-cid="'+a.cid+'" data-tid="'+a.tid+'" data-rid="'+a.rid+'">追加する</button></div><p class="note">このクラスの以降の授業が1時間ずつ後ろにずれます。遅れているクラスに復習の時間を入れるときなどに使います。</p></div>';
+  h+='<div class="box"><span class="small muted" style="font-weight:700">'+esc(cn)+'では、この時間を行わない</span><div><button class="btn" data-act="adj-skip" data-cid="'+a.cid+'" data-tid="'+a.tid+'" data-rid="'+a.rid+'">この時間を省略する</button></div><p class="note">このクラスの以降の授業が1時間ずつ前にずれます。進んでいるクラスで内容をまとめるときなどに使います。</p></div>';
+  return h;
+};
+
+/* ---------- Google連携（本番版：config.js に googleClientId を設定したときだけ動く） ---------- */
+var CFG=window.KOMACHO_CONFIG||{};
+var TZ=CFG.timeZone||'Asia/Tokyo';
+var G={enabled:!!CFG.googleClientId,token:null,exp:0,status:'off',msg:'',calendars:null,busy:false,pending:false,full:false,timer:null,lastCal:0,last:0,log:[],fileIds:{}};
+var SCOPES='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+var CAL='https://www.googleapis.com/calendar/v3', DRIVE='https://www.googleapis.com/drive/v3/files', UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
+var tokenClient=null;
+function glog(m){G.log.unshift(new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' '+m);G.log=G.log.slice(0,8);}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);}
+function gLoad(){
+  return new Promise(function(res,rej){
+    if(window.google&&google.accounts&&google.accounts.oauth2)return res();
+    var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+    s.onload=function(){res();};s.onerror=function(){rej(new Error('Googleのログイン部品を読み込めませんでした'));};
+    document.head.appendChild(s);
+  });
+}
+function gToken(){
+  return gLoad().then(function(){return new Promise(function(res,rej){
+    if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:SCOPES,hosted_domain:CFG.hostedDomain||undefined,callback:function(){}});
+    tokenClient.callback=function(r){if(r.error)return rej(new Error(r.error));G.token=r.access_token;G.exp=Date.now()+(Number(r.expires_in||3600)-60)*1000;res(G.token);};
+    tokenClient.error_callback=function(e){var er=new Error(e&&e.type==='popup_closed'?'ログイン画面が閉じられました':'ログインできませんでした');er.login=true;rej(er);};
+    tokenClient.requestAccessToken({prompt:''});
+  });});
+}
+function gFetch(url,opt,retried){
+  opt=opt||{};
+  var ready=(G.token&&Date.now()<G.exp)?Promise.resolve():gToken();
+  return ready.then(function(){
+    var h=Object.assign({},opt.headers||{},{Authorization:'Bearer '+G.token});
+    return fetch(url,Object.assign({},opt,{headers:h}));
+  }).then(function(r){
+    if(r.status===401&&!retried){G.token=null;return gFetch(url,opt,true);}
+    if(!r.ok)return r.text().then(function(t){var e=new Error('Google API '+r.status);e.status=r.status;e.body=t;throw e;});
+    return (r.status===204||r.headers.get('content-length')==='0')?null:r.json();
+  });
+}
+function gErr(e){
+  if(!navigator.onLine)return 'オフラインです。つながったら同期します';
+  if(e&&e.login)return e.message+'。「Googleに接続」を押してください';
+  if(e&&e.status===403)return 'Googleに拒否されました（APIの有効化や管理者の許可を確認してください）';
+  if(e&&e.status===404)return 'カレンダーが見つかりません。選び直してください';
+  return (e&&e.message)||'同期に失敗しました';
+}
+function pool(tasks,n){
+  var i=0,errs=[];
+  function next(){if(i>=tasks.length)return Promise.resolve();var t=tasks[i++];return t().catch(function(e){errs.push(e);}).then(next);}
+  var w=[];for(var k=0;k<Math.min(n,tasks.length);k++)w.push(next());
+  return Promise.all(w).then(function(){if(errs.length)glog('一部の予定を更新できませんでした（'+errs.length+'件）');});
+}
+/* ドライブ：年度ごとのファイルをアプリ専用領域に保存。Google側が新しければGoogle側を採用 */
+function driveFind(y){
+  var q=encodeURIComponent("name='komacho-"+y+".json'");
+  return gFetch(DRIVE+'?spaces=appDataFolder&fields=files(id,name,appProperties)&q='+q).then(function(r){return r&&r.files&&r.files[0]||null;});
+}
+function driveWrite(y,id){
+  var upd=store.meta.updated[y]||Date.now();
+  var meta={name:'komacho-'+y+'.json',mimeType:'application/json',appProperties:{updated:String(upd)}};if(!id)meta.parents=['appDataFolder'];
+  var b='komacho'+uid();
+  var body='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify({format:'komacho',version:1,year:y,updated:upd,data:store.years[y]})+'\r\n--'+b+'--';
+  return gFetch(UPLOAD+(id?'/'+id:'')+'?uploadType=multipart&fields=id',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:body}).then(function(r){G.fileIds[y]=r.id;store.meta.synced[y]=upd;save();});
+}
+function syncDrive(){
+  var y=S.year, local=store.meta.updated[y]||0, synced=store.meta.synced[y]||0;
+  return driveFind(y).then(function(f){
+    var remote=f&&f.appProperties?Number(f.appProperties.updated)||0:0;
+    if(f&&remote>synced&&remote!==local){
+      return gFetch(DRIVE+'/'+f.id+'?alt=media').then(function(obj){
+        if(!obj||!obj.data)return;
+        if(local>synced)store.backup={at:Date.now(),year:y,json:JSON.stringify(S)};
+        store.years[y]=obj.data;S=obj.data;normalize();
+        store.meta.updated[y]=remote;store.meta.synced[y]=remote;resetBase();hist=[];save();
+        glog('Googleドライブの新しい内容を読み込みました');
+      });
+    }
+    if(!f||local>synced)return driveWrite(y,f&&f.id).then(function(){glog('Googleドライブに保存しました');});
+  });
+}
+/* カレンダー：取り込み（学校共有＋個人） */
+function calList(){return gFetch(CAL+'/users/me/calendarList?fields=items(id,summary,primary,accessRole)').then(function(r){G.calendars=(r&&r.items)||[];});}
+function listEvents(cid,q,acc,page){
+  acc=acc||[];
+  return gFetch(CAL+'/calendars/'+encodeURIComponent(cid)+'/events?maxResults=2500&'+q+(page?'&pageToken='+encodeURIComponent(page):'')).then(function(r){
+    acc=acc.concat((r&&r.items)||[]);return r&&r.nextPageToken?listEvents(cid,q,acc,r.nextPageToken):acc;
+  });
+}
+function isOurs(it){return it.extendedProperties&&it.extendedProperties.private&&it.extendedProperties.private.komacho==='1';}
+function guessKind(t){
+  if(/休業|休日|休校|代休|振替休/.test(t))return 'holiday';
+  if(/考査|試験|始業式|終業式|修了式|入学式|卒業式|体育祭|文化祭|球技大会|遠足|修学旅行|芸術鑑賞/.test(t))return 'event';
+  return 'meeting';
+}
+function overlapPeriods(s,e){var a=[];for(var p=1;p<=S.settings.periods;p++){var sp=periodSpan(p);if(sp&&sp.s<e&&sp.e>s)a.push(p);}return a;}
+function mapEvent(it,cid){
+  var title=it.summary||'（無題）', allDay=!!(it.start&&it.start.date), date, end='', time='', block='all';
+  var gid=cid+'|'+it.id, kind=S.gOverrides[gid];
+  if(allDay){date=it.start.date;var ed=addDays(it.end.date,-1);if(ed>date)end=ed;if(!kind)kind=guessKind(title);}
+  else{
+    var s=new Date(it.start.dateTime), e=new Date(it.end.dateTime);date=toISO(s);time=pad(s.getHours())+':'+pad(s.getMinutes());
+    var ed2=toISO(e);if(ed2>date)end=ed2;if(!kind)kind='meeting';
+    if(kind==='event'&&!end){var ps=overlapPeriods(s.getHours()*60+s.getMinutes(),e.getHours()*60+e.getMinutes());if(ps.length)block=ps;}
+  }
+  return {id:'g'+hashStr(gid),date:date,end:end,title:title,kind:kind,block:block,time:time,src:'google',gcal:cid,gid:gid};
+}
+function importCal(){
+  var ids=S.settings.gcal.importIds||[];
+  var q='singleEvents=true&timeMin='+encodeURIComponent(fromISO(S.year+'-04-01').toISOString())+'&timeMax='+encodeURIComponent(fromISO((S.year+1)+'-04-01').toISOString());
+  var out=[];
+  return ids.reduce(function(p,cid){return p.then(function(){return listEvents(cid,q).then(function(items){
+    items.forEach(function(it){if(it.status==='cancelled'||isOurs(it)||!it.start)return;out.push(mapEvent(it,cid));});
+  });});},Promise.resolve()).then(function(){
+    var before=S.events.filter(function(e){return e.src==='google';}).length;
+    S.events=S.events.filter(function(e){return e.src!=='google';}).concat(out);
+    if(ids.length)glog('カレンダーから'+out.length+'件の予定を取り込みました'+(before!==out.length?'（前回 '+before+'件）':''));
+  });
+}
+/* カレンダー：書き出し（授業とToDo）。Google側で動かした・消した予定はGoogle側を優先 */
+function localDT(d,m){return d+'T'+pad(Math.floor(m/60))+':'+pad(m%60)+':00';}
+function lessonBody(l){
+  var sp=periodSpan(l.period);if(!sp)return null;
+  var c=l.course, sj=subj(c.subjectId), pf=planFor(l), r=getRec(l), desc=[];
+  if(pf&&pf.row)desc.push('計画 '+pf.label+'：'+(unitName(pf.row.unitId)||'')+(pf.row.content?' '+pf.row.content:''));
+  if(r.memo)desc.push('メモ：'+r.memo);
+  desc.push('コマ帳から書き出し');
+  return {summary:l.period+'限 '+sj.name+' '+klass(c.classId).name+(l.status==='planned'?'':'（'+ST[l.status].l+'）'),description:desc.join('\n'),
+    start:{dateTime:localDT(l.date,sp.s),timeZone:TZ},end:{dateTime:localDT(l.date,sp.e),timeZone:TZ},
+    extendedProperties:{private:{komacho:'1',key:l.key,year:String(S.year),sig:String(new Date(localDT(l.date,sp.s)).getTime())}}};
+}
+function todoBody(t){
+  return {summary:'締切：'+t.title,description:'コマ帳から書き出し',start:{date:t.due},end:{date:addDays(t.due,1)},transparency:'transparent',
+    extendedProperties:{private:{komacho:'1',key:'T:'+t.id,year:String(S.year),sig:t.due}}};
+}
+function sameStart(it,b){
+  if(b.start.date)return it.start&&it.start.date===b.start.date;
+  return it.start&&it.start.dateTime&&new Date(it.start.dateTime).getTime()===new Date(b.start.dateTime).getTime();
+}
+function exportCal(){
+  var cid=S.settings.gcal.exportId;if(!cid)return Promise.resolve(false);
+  var from=addDays(TODAY,-7), to=addDays(TODAY,Number(S.settings.gcal.exportDays)||60);
+  var q='showDeleted=true&privateExtendedProperty='+encodeURIComponent('komacho=1')+'&timeMin='+encodeURIComponent(fromISO(from).toISOString())+'&timeMax='+encodeURIComponent(fromISO(addDays(to,1)).toISOString());
+  return listEvents(cid,q).then(function(items){
+    var remote={}, changed=false, moved=0, keep={};
+    items.forEach(function(it){
+      var pr=it.extendedProperties&&it.extendedProperties.private;if(!pr||!pr.key||pr.year!==String(S.year))return;
+      var cur=remote[pr.key];if(!cur||cur.status==='cancelled')remote[pr.key]=it;
+    });
+    // 1) Google側の変更を取り込む（コマ帳が消した予定は除く）
+    Object.keys(remote).forEach(function(k){
+      var it=remote[k], pr=it.extendedProperties.private;
+      if(it.status==='cancelled'){if(!S.gOwnDel[k]&&!S.gSuppressed[k]){S.gSuppressed[k]=1;changed=true;glog('Googleで削除された予定は今後書き出しません：'+(it.summary||''));}return;}
+      if(k.indexOf('T:')===0){
+        var t=S.todos.find(function(x){return 'T:'+x.id===k;});
+        if(t&&it.start&&it.start.date&&it.start.date!==pr.sig){t.due=it.start.date;changed=true;glog('Googleで動かされた締切を反映：'+t.title);}
+        return;
+      }
+      if(!it.start||!it.start.dateTime)return;
+      var ms=new Date(it.start.dateTime).getTime();
+      if(String(ms)!==pr.sig){
+        var l=findLesson(k), dt=new Date(ms), np=periodAt(dt.getHours()*60+dt.getMinutes());
+        if(l&&l.status!=='moved'&&np){moveOne(l,toISO(dt),np);changed=true;moved++;}
+        else{keep[k]=1;glog('Googleで時刻が変わった授業を時限に当てはめられないため、Google側のままにしました：'+(it.summary||''));}
+      }
+    });
+    if(moved)glog('Googleで動かされた授業 '+moved+'件を振替として反映しました');
+    if(changed)D=derive();
+    // 2) 書き出す内容を作る
+    var want={};
+    D.lessons.forEach(function(l){if(l.date<from||l.date>to||l.status==='moved'||S.gSuppressed[l.key])return;var b=lessonBody(l);if(b)want[l.key]=b;});
+    S.todos.forEach(function(t){var k='T:'+t.id;if(t.done||!t.due||t.due<from||t.due>to||S.gSuppressed[k])return;want[k]=todoBody(t);});
+    var base=CAL+'/calendars/'+encodeURIComponent(cid)+'/events', json={'Content-Type':'application/json'}, ops=[], n={add:0,upd:0,del:0};
+    Object.keys(remote).forEach(function(k){
+      var it=remote[k];if(it.status==='cancelled'||want[k]||keep[k])return;
+      n.del++;S.gOwnDel[k]=1;ops.push(function(){return gFetch(base+'/'+encodeURIComponent(it.id),{method:'DELETE'}).catch(function(e){if(e.status!==404&&e.status!==410)throw e;});});
+    });
+    Object.keys(want).forEach(function(k){
+      var b=want[k], it=remote[k];
+      if(keep[k])return;
+      if(it&&it.status==='cancelled'){if(!S.gOwnDel[k])return;delete S.gOwnDel[k];it=null;}
+      if(!it){n.add++;ops.push(function(){return gFetch(base,{method:'POST',headers:json,body:JSON.stringify(b)});});}
+      else if(it.summary!==b.summary||(it.description||'')!==b.description||!sameStart(it,b)||it.extendedProperties.private.sig!==b.extendedProperties.private.sig){
+        n.upd++;ops.push(function(){return gFetch(base+'/'+encodeURIComponent(it.id),{method:'PATCH',headers:json,body:JSON.stringify(b)});});
+      }
+    });
+    return pool(ops,4).then(function(){if(n.add||n.upd||n.del)glog('カレンダーへ書き出し：追加'+n.add+'・更新'+n.upd+'・削除'+n.del);return changed;});
+  });
+}
+function gSchedule(){
+  if(!G.enabled||!G.token)return;
+  clearTimeout(G.timer);G.timer=setTimeout(function(){gSync(false);},3000);
+}
+function gSync(full){
+  if(!G.enabled)return;
+  if(G.busy){G.pending=true;G.full=G.full||full;return;}
+  if(!navigator.onLine){G.status='offline';G.msg='オフラインです。つながったら同期します';updateHeader();return;}
+  G.busy=true;G.status='syncing';updateHeader();
+  var doCal=full||Date.now()-G.lastCal>10*60*1000;
+  var before=JSON.stringify(S);
+  syncDrive().then(function(){
+    if(!doCal)return;
+    return importCal().then(exportCal).then(function(){G.lastCal=Date.now();});
+  }).then(function(){
+    var now=JSON.stringify(S);
+    if(now!==before){store.years[S.year]=S;store.meta.updated[S.year]=Date.now();resetBase();save();return syncDrive();}
+  }).then(function(){G.status='ok';G.msg='';G.last=Date.now();},function(e){G.status=navigator.onLine?'error':'offline';G.msg=gErr(e);glog(G.msg);})
+  .then(function(){
+    G.busy=false;render();
+    if(G.pending){var f=G.full;G.pending=false;G.full=false;gSync(f);}
+  });
+}
+function gConnect(){
+  gToken().then(function(){try{localStorage.setItem('komacho.g','1');}catch(e){}glog('Googleに接続しました');return calList();})
+    .then(function(){render();gSync(true);})
+    .catch(function(e){G.status='error';G.msg=gErr(e);render();});
+}
+function gDisconnect(){
+  try{if(G.token&&window.google&&google.accounts)google.accounts.oauth2.revoke(G.token,function(){});}catch(e){}
+  G.token=null;G.status='off';G.calendars=null;try{localStorage.removeItem('komacho.g');}catch(e){}
+  glog('Googleとの接続を切りました');render();
+}
+function gStateHTML(){
+  if(!G.enabled)return '';
+  var t={off:'Google未接続',syncing:'同期中…',ok:'Google同期済み',offline:'オフライン',error:'同期エラー'}[G.status]||'';
+  if(G.status==='ok'&&G.last)t+=' '+new Date(G.last).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+  return '<span class="gs '+G.status+'" title="'+esc(G.msg)+'">'+esc(t)+'</span>'+(!G.token?' <button class="btn sm" data-act="g-connect">接続</button>':'');
+}
+function googlePanel(){
+  var h='<section class="panel"><header><h2>Google連携</h2>';
+  if(!G.enabled){
+    return h+'<span class="pill">この版では使えません</span></header><table class="t"><tbody><tr><th>サインイン</th><td>学校のGoogle Workspaceアカウント</td></tr><tr><th>保存先</th><td>本人のGoogleドライブ（アプリ専用領域・年度ごとのファイル）</td></tr><tr><th>取り込み</th><td>学校共有の行事カレンダーと個人カレンダー</td></tr><tr><th>書き出し</th><td>授業とToDoを選んだカレンダーへ</td></tr><tr><th>食い違い</th><td>Google側の内容を優先</td></tr></tbody></table><p class="note">学校のサーバーなどに置いた本番版で、config.js にGoogleのクライアントIDを設定すると使えるようになります。</p></section>';
+  }
+  h+=gStateHTML()+'</header>';
+  if(G.msg)h+='<p class="small warnline" style="margin:0">'+esc(G.msg)+'</p>';
+  if(!G.token)return h+'<div class="bar"><button class="btn pri" data-act="g-connect">Googleに接続</button></div><p class="note">学校のGoogleアカウントでログインします。データは本人のGoogleドライブのアプリ専用領域に保存され、ほかの人には見えません。</p>'+glogHTML()+'</section>';
+  var gc=S.settings.gcal, cals=G.calendars||[];
+  h+='<div class="bar"><button class="btn pri" data-act="g-sync">今すぐ同期</button><button class="btn" data-act="g-cal-reload">カレンダー一覧を更新</button><span class="sp"></span><button class="btn danger" data-act="g-disconnect">接続を切る</button></div>';
+  h+='<div class="field"><span>行事を取り込むカレンダー（学校共有の行事カレンダーと個人カレンダー）</span>'+(cals.length?cals.map(function(c){return '<label class="chk"><input type="checkbox" data-ch="gimp" value="'+esc(c.id)+'"'+(gc.importIds.indexOf(c.id)>=0?' checked':'')+'> '+esc(c.summary)+(c.primary?'（個人）':'')+'</label>';}).join(''):'<span class="muted small">一覧を読み込み中です</span>')+'</div>';
+  h+='<div class="form"><label class="field"><span>授業とToDoを書き出すカレンダー</span><select data-ch="gexp"><option value="">書き出さない</option>'+cals.filter(function(c){return c.accessRole==='owner'||c.accessRole==='writer';}).map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===gc.exportId?' selected':'')+'>'+esc(c.summary)+(c.primary?'（個人）':'')+'</option>';}).join('')+'</select></label><label class="field"><span>書き出す範囲（今日から何日先まで）</span><input type="number" min="7" max="180" value="'+esc(gc.exportDays)+'" data-ch="gdays"></label></div>';
+  h+='<p class="note">取り込んだ予定は「会議・予定」として入ります（名前に「考査」「式」などがあれば行事、「休業」「休日」などがあれば休業日）。種類は［行事・休業日］で変えられます。Googleで授業の時刻を動かすと振替として、Googleで消すと以後は書き出さないものとして反映します。</p>';
+  return h+glogHTML()+'</section>';
+}
+function glogHTML(){return G.log.length?'<ul class="glog">'+G.log.map(function(m){return '<li>'+esc(m)+'</li>';}).join('')+'</ul>':'';}
+
+/* ---------- actions ---------- */
+function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
+function lpRows(t){var sid=t.dataset.sid,tid=t.dataset.tid;if(!S.lessonPlans[sid])S.lessonPlans[sid]={};if(!S.lessonPlans[sid][tid])S.lessonPlans[sid][tid]=[];return S.lessonPlans[sid][tid];}
+function normalize(){
+  if(!store.meta)store.meta={updated:{},synced:{}};
+  if(!store.meta.updated)store.meta.updated={};
+  if(!store.meta.synced)store.meta.synced={};
+  Object.keys(store.years).forEach(function(y){
+    var Y=store.years[y], ds=defaultSettings();
+    ['lessonPlans','planAdj','gOverrides','gSuppressed','gOwnDel'].forEach(function(k){if(!Y[k])Y[k]={};});
+    Object.keys(ds).forEach(function(k){if(Y.settings[k]==null)Y.settings[k]=ds[k];});
+    if(!Y.settings.gcal.importIds)Y.settings.gcal.importIds=[];
+  });
+}
+var ACT={
+  nav:function(t){ui.view=t.dataset.v;if(t.dataset.tab)ui.setupTab=t.dataset.tab;setHash();render();window.scrollTo(0,0);},
+  step:function(t){
+    var n=Number(t.dataset.n);
+    if(n===0){ui.cursor=TODAY;}
+    else if(ui.view==='day')ui.cursor=addDays(ui.cursor,n);
+    else if(ui.view==='week')ui.cursor=addDays(ui.cursor,7*n);
+    else if(ui.view==='month'){var d=fromISO(ui.cursor);ui.cursor=toISO(new Date(d.getFullYear(),d.getMonth()+n,1));}
+    render();
+  },
+  'goto-day':function(t){ui.cursor=t.dataset.d;ui.view='day';setHash();render();},
+  lesson:function(t){openDlg('lesson',t.dataset.key);},
+  add:function(t){openDlg('add',{d:t.dataset.d,p:Number(t.dataset.p)});},
+  'add-confirm':function(t){S.extras.push({id:uid(),kind:'makeup',date:t.dataset.d,period:Number(t.dataset.p),courseId:val('ad-c'),unitId:'',memo:''});ui.dlg=null;commit('補講を追加しました');renderDlg();},
+  quick:function(t){var l=findLesson(t.dataset.key);if(!l)return;setRec(l,{status:t.dataset.st});commit(l.period+'限を「'+ST[t.dataset.st].l+'」にしました');},
+  'set-status':function(t){var l=findLesson(t.dataset.key);if(!l)return;setRec(l,{status:t.dataset.st});commit('「'+ST[t.dataset.st].l+'」と記録しました');renderDlg();},
+  'clear-status':function(t){var l=findLesson(t.dataset.key);if(!l)return;setRec(l,{status:''});commit();renderDlg();},
+  'do-move':function(t){
+    var l=findLesson(t.dataset.key), to=val('mv-date'), p=Number(val('mv-p'));
+    if(!l||!to||(to===l.date&&p===l.period))return;
+    var sw=document.getElementById('mv-swap'), other=(D.bySlot.get(to+'|'+p)||[]).find(function(x){return x.status!=='moved'&&x.key!==l.key;});
+    var from={d:l.date,p:l.period};
+    moveOne(l,to,p);
+    var ex=other&&sw&&sw.checked;
+    if(ex)moveOne(other,from.d,from.p);
+    ui.dlg=null;commit(ex?'授業を交換しました':mdw(to)+' '+p+'限へ振替しました');renderDlg();
+  },
+  'undo-move':function(t){undoMove(t.dataset.key);ui.dlg=null;commit('振替を取り消しました');renderDlg();},
+  close:function(){closeDlg();render();},
+  'dlg-back':function(t,e){if(e.target===t){closeDlg();render();}},
+  'stats-mode':function(t){ui.statsMode=t.dataset.m;render();},
+  ymeet:function(t){ui.yMeet=!t.dataset.off;render();},
+  'prog-subj':function(t){ui.progSubj=t.dataset.id;render();},
+  'plan-term':function(t){ui.planTerm=t.dataset.id;render();},
+  'plan-done':function(t){var l=findLesson(t.dataset.key);if(!l)return;var pf=planFor(l);setRec(l,{status:'done',unitId:pf&&pf.row?pf.row.unitId:''});commit(l.period+'限を計画どおり実施と記録しました');renderDlg();},
+  'lp-add':function(t){lpRows(t).push({id:uid(),unitId:'',content:''});commit();},
+  'lp-ins':function(t){var rows=lpRows(t),i=Number(t.dataset.i);rows.splice(i+1,0,{id:uid(),unitId:rows[i]?rows[i].unitId:'',content:''});commit();},
+  'lp-del':function(t){
+    var rows=lpRows(t),i=Number(t.dataset.i),gone=rows[i],prev=rows[i-1]?rows[i-1].id:'';
+    if(gone)Object.keys(S.planAdj).forEach(function(cid){var a=S.planAdj[cid][t.dataset.tid];if(a)a.add.forEach(function(x){if(x.after===gone.id)x.after=prev;});});
+    rows.splice(i,1);commit('計画の行を削除しました');
+  },
+  undo:function(){undo();},
+  'exam-sel':function(t){ui.examId=t.dataset.id;render();},
+  adj:function(t){openDlg('adj',{cid:t.dataset.cid,tid:t.dataset.tid,rid:t.dataset.rid});},
+  'adj-skip':function(t){var a=adjOf(t.dataset.cid,t.dataset.tid,true);if(a.skip.indexOf(t.dataset.rid)<0)a.skip.push(t.dataset.rid);ui.dlg=null;renderDlg();commit('このクラスだけ省略しました');},
+  'adj-unskip':function(t){var a=adjOf(t.dataset.cid,t.dataset.tid,true);a.skip=a.skip.filter(function(x){return x!==t.dataset.rid;});commit('省略を戻しました');},
+  'adj-add':function(t){var a=adjOf(t.dataset.cid,t.dataset.tid,true);a.add.push({id:uid(),after:t.dataset.rid,unitId:val('aj-unit'),content:val('aj-content')});ui.dlg=null;renderDlg();commit('このクラスだけ1時間追加しました');},
+  'adj-del':function(t){var a=adjOf(t.dataset.cid,t.dataset.tid,true);a.add=a.add.filter(function(x){return x.id!==t.dataset.aid;});commit('追加した時間を削除しました');},
+  'g-connect':function(){gConnect();},
+  'g-sync':function(){gSync(true);},
+  'g-cal-reload':function(){calList().then(render,function(e){G.msg=gErr(e);render();});},
+  'g-disconnect':function(){gDisconnect();},
+  'lp-gen':function(t){genPlan(t.dataset.sid,t.dataset.tid);commit();},
+  'add-unit':function(){var n=val('nu-name');if(!n)return;S.units.push({id:uid(),subjectId:ui.progSubj,name:n,plan:Number(val('nu-plan'))||0});commit();},
+  'del-unit':function(t){S.units=S.units.filter(function(u){return u.id!==t.dataset.id;});commit();},
+  'unit-move':function(t){
+    var u=S.units.find(function(x){return x.id===t.dataset.id;}), list=unitsOf(u.subjectId), i=list.indexOf(u), j=i+Number(t.dataset.n);
+    if(j<0||j>=list.length)return;
+    var a=S.units.indexOf(list[i]), b=S.units.indexOf(list[j]);S.units[a]=list[j];S.units[b]=list[i];commit();
+  },
+  'add-todo':function(){var n=val('nt-title');if(!n)return;S.todos.push({id:uid(),title:n,due:val('nt-due'),done:false});commit();},
+  'del-todo':function(t){S.todos=S.todos.filter(function(x){return x.id!==t.dataset.id;});commit('ToDoを削除しました');},
+  'setup-tab':function(t){ui.setupTab=t.dataset.t;ui.armed=null;render();},
+  'add-term':function(){var y=S.year;S.terms.push({id:uid(),name:'新しい学期',start:y+'-04-01',end:y+'-04-30'});commit();},
+  'del-term':function(t){S.terms=S.terms.filter(function(x){return x.id!==t.dataset.id;});delete S.timetable[t.dataset.id];commit();},
+  'add-exam':function(){var y=S.year;S.exams.push({id:uid(),name:'考査区間',start:y+'-04-01',end:y+'-05-31'});commit();},
+  'del-exam':function(t){S.exams=S.exams.filter(function(x){return x.id!==t.dataset.id;});commit();},
+  'add-subj':function(){var n=val('ns-name');if(!n)return;S.subjects.push({id:uid(),name:n,abbr:val('ns-abbr')||n.slice(0,2),credits:Number(val('ns-cr'))||0,standard:null,color:PALETTE[S.subjects.length%PALETTE.length][1]});commit();},
+  'del-subj':function(t){var id=t.dataset.id;S.subjects=S.subjects.filter(function(x){return x.id!==id;});S.courses=S.courses.filter(function(c){return c.subjectId!==id;});S.units=S.units.filter(function(u){return u.subjectId!==id;});commit();},
+  'add-cls':function(){var n=val('nc-name');if(!n)return;S.classes.push({id:uid(),name:n});commit();},
+  'del-cls':function(t){var id=t.dataset.id;S.classes=S.classes.filter(function(x){return x.id!==id;});S.courses=S.courses.filter(function(c){return c.classId!==id;});commit();},
+  'add-course':function(){var s=val('nk-s'),c=val('nk-c');if(!s||!c)return;if(S.courses.some(function(k){return k.subjectId===s&&k.classId===c;}))return;S.courses.push({id:uid(),subjectId:s,classId:c});commit();},
+  'del-course':function(t){S.courses=S.courses.filter(function(x){return x.id!==t.dataset.id;});commit();},
+  'tt-term':function(t){ui.ttTerm=t.dataset.id;render();},
+  'tt-copy':function(){var src=S.timetable[ui.ttTerm]||{};S.terms.forEach(function(t){if(t.id!==ui.ttTerm)S.timetable[t.id]=clone(src);});commit();},
+  'add-event':function(){
+    var title=val('ne-title'), date=val('ne-date');if(!title||!date)return;
+    var kind=val('ne-kind'), all=document.getElementById('ne-all').checked, ps=[].slice.call(document.querySelectorAll('.ne-p:checked')).map(function(e){return Number(e.value);});
+    S.events.push({id:uid(),date:date,end:val('ne-end'),title:title,kind:kind,block:(kind==='event'&&!all&&ps.length)?ps:'all',time:val('ne-time')});commit();
+  },
+  'del-event':function(t){S.events=S.events.filter(function(x){return x.id!==t.dataset.id;});commit('行事を削除しました');},
+  'add-holidays':function(){holidayEvents(S.year).forEach(function(h){if(!S.events.some(function(e){return e.date===h.date&&e.kind==='holiday';}))S.events.push(h);});commit();},
+  'export-copy':function(){
+    var ta=document.getElementById('ex-text'), msg=document.getElementById('ex-msg');
+    var fallback=function(){ta.focus();ta.select();msg.textContent='選択しました。Ctrl+C（スマホは長押し）でコピーしてください。';};
+    try{navigator.clipboard.writeText(ta.value).then(function(){msg.textContent='コピーしました。メモ帳などに貼り付けて保管してください。';},fallback);}catch(e){fallback();}
+  },
+  'new-year':function(){
+    var ny=S.year+1;
+    if(!store.years[ny]){
+      var N=emptyYear(ny), map={};
+      N.settings=clone(S.settings);
+      N.terms=S.terms.map(function(t){var id=uid();map[t.id]=id;return {id:id,name:t.name,start:shiftYear(t.start),end:shiftYear(t.end)};});
+      N.exams=S.exams.map(function(t){return {id:uid(),name:t.name,start:shiftYear(t.start),end:shiftYear(t.end)};});
+      N.subjects=clone(S.subjects);N.classes=clone(S.classes);N.courses=clone(S.courses);N.units=clone(S.units);
+      Object.keys(S.timetable).forEach(function(k){if(map[k])N.timetable[map[k]]=clone(S.timetable[k]);});
+      Object.keys(S.lessonPlans||{}).forEach(function(sid){N.lessonPlans[sid]={};Object.keys(S.lessonPlans[sid]).forEach(function(tid){if(map[tid])N.lessonPlans[sid][map[tid]]=clone(S.lessonPlans[sid][tid]);});});
+      N.events=holidayEvents(ny);
+      store.years[ny]=N;
+    }
+    store.current=ny;S=store.years[ny];ui.cursor=ny+'-04-08';commit();
+  },
+  danger:function(t){
+    var k=t.dataset.do;
+    if(ui.armed!==k){ui.armed=k;if(ui.dlg)renderDlg();else render();return;}
+    ui.armed=null;
+    if(k==='reset-empty'){var y=S.year;store.years[y]=emptyYear(y);S=store.years[y];S.events=holidayEvents(y);ui.setupTab='basic';commit();}
+    else if(k==='load-demo'){store.years[2026]=makeDemo();store.current=2026;S=store.years[2026];ui.cursor=TODAY;commit();}
+    else if(k==='restore-backup'&&store.backup){var bk=store.backup,o=JSON.parse(bk.json);store.years[bk.year]=o;store.current=bk.year;S=o;store.backup=null;commit('同期前の控えに戻しました');}
+    else if(k==='del-extra'){var l=findLesson(t.dataset.key);if(l){var x=l.rec;S.extras=S.extras.filter(function(e){return e.id!==x.id;});if(x.fromKey)delete S.records[x.fromKey];}ui.dlg=null;commit();renderDlg();}
+  },
+  'import':function(){
+    var msg=document.getElementById('im-msg');
+    try{
+      var o=JSON.parse(val('im-text'));
+      if(o&&o.years&&o.current&&o.years[o.current]){store=o;}
+      else if(o&&o.year&&o.settings&&o.terms){store.years[o.year]=o;store.current=o.year;}
+      else throw new Error('format');
+      normalize();S=store.years[store.current];ui.cursor=TODAY;commit();
+      var m2=document.getElementById('im-msg');if(m2)m2.textContent='読み込みました。';
+    }catch(e){if(msg){msg.className='small warnline';msg.textContent='読み込めませんでした。書き出したテキストをそのまま貼り付けてください。';}}
+  }
+};
+var CH={
+  year:function(t){var y=Number(t.value);if(store.years[y]){store.current=y;S=store.years[y];ui.cursor=(TODAY>=y+'-04-01'&&TODAY<=(y+1)+'-03-31')?TODAY:y+'-04-08';commit();}},
+  goto:function(t){if(t.value){ui.cursor=t.value;render();}},
+  set:function(t){var k=t.dataset.k;S.settings[k]=t.type==='checkbox'?t.checked:Number(t.value);commit();},
+  term:function(t){var x=S.terms.find(function(e){return e.id===t.dataset.id;});if(x){x[t.dataset.f]=t.value;commit();}},
+  exam:function(t){var x=S.exams.find(function(e){return e.id===t.dataset.id;});if(x){x[t.dataset.f]=t.value;commit();}},
+  subj:function(t){var x=S.subjects.find(function(e){return e.id===t.dataset.id;});if(!x)return;var f=t.dataset.f;if(f==='credits')x[f]=Number(t.value)||0;else if(f==='standard')x[f]=t.value===''?null:Number(t.value);else x[f]=t.value;commit();},
+  cls:function(t){var x=S.classes.find(function(e){return e.id===t.dataset.id;});if(x){x.name=t.value;commit();}},
+  unit:function(t){var x=S.units.find(function(e){return e.id===t.dataset.id;});if(!x)return;x[t.dataset.f]=t.dataset.f==='plan'?(Number(t.value)||0):t.value;commit();},
+  tt:function(t){if(!S.timetable[ui.ttTerm])S.timetable[ui.ttTerm]={};if(t.value)S.timetable[ui.ttTerm][t.dataset.cell]=t.value;else delete S.timetable[ui.ttTerm][t.dataset.cell];commit();},
+  'todo-done':function(t){var x=S.todos.find(function(e){return e.id===t.dataset.id;});if(x){x.done=t.checked;commit();}},
+  'l-unit':function(t){var l=findLesson(t.dataset.key);if(l){setRec(l,{unitId:t.value});commit();}},
+  'l-memo':function(t){var l=findLesson(t.dataset.key);if(l){setRec(l,{memo:t.value.trim()});commit();}},
+  mv:function(){moveNote();},
+  lp:function(t){var r=lpRows(t)[Number(t.dataset.i)];if(!r)return;r[t.dataset.f]=t.dataset.f==='content'?t.value.trim():t.value;commit(null,{quiet:true});},
+  lpa:function(t){var a=adjOf(t.dataset.cid,t.dataset.tid,true),x=a.add.find(function(e){return e.id===t.dataset.aid;});if(!x)return;x[t.dataset.f]=t.dataset.f==='content'?t.value.trim():t.value;commit(null,{quiet:true});},
+  ptime:function(t){var p=Number(t.dataset.p);if(!S.settings.periodTimes)S.settings.periodTimes=DEFAULT_TIMES.slice();S.settings.periodTimes[p-1]=t.value;commit();},
+  gimp:function(t){var a=S.settings.gcal.importIds;if(t.checked){if(a.indexOf(t.value)<0)a.push(t.value);}else S.settings.gcal.importIds=a.filter(function(x){return x!==t.value;});commit(null,{quiet:true});G.lastCal=0;gSync(true);},
+  gexp:function(t){S.settings.gcal.exportId=t.value;commit(null,{quiet:true});G.lastCal=0;gSync(true);},
+  gdays:function(t){S.settings.gcal.exportDays=Math.max(7,Math.min(180,Number(t.value)||60));commit(null,{quiet:true});},
+  gkind:function(t){S.gOverrides[t.dataset.gid]=t.value;var e=S.events.find(function(x){return x.gid===t.dataset.gid;});if(e){e.kind=t.value;if(t.value!=='event')e.block='all';}commit('種類を変更しました');},
+  'im-file':function(t){var f=t.files&&t.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){document.getElementById('im-text').value=rd.result;};rd.readAsText(f);}
+};
+
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-act]');if(!t)return;
+  var a=t.dataset.act;
+  if(a!=='danger'&&ui.armed){ui.armed=null;}
+  if(ACT[a])ACT[a](t,e);
+});
+document.addEventListener('change',function(e){var t=e.target.closest('[data-ch]');if(t&&CH[t.dataset.ch])CH[t.dataset.ch](t,e);});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&ui.dlg){closeDlg();render();return;}
+  var tag=(e.target&&e.target.tagName)||'';
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')&&!/INPUT|TEXTAREA|SELECT/.test(tag)){e.preventDefault();undo();}
+});
+
+/* ---------- render ---------- */
+var VIEW_NAMES=['day','week','month','year','stats','progress','todo','setup'];
+function setHash(){try{if(location.hash!=='#'+ui.view)history.replaceState(null,'','#'+ui.view);}catch(e){}}
+function updateHeader(){
+  document.getElementById('yearLabel').textContent=S.year+'年度';
+  var ys=Object.keys(store.years).sort();
+  document.getElementById('yearSel').innerHTML=ys.map(function(y){return '<option value="'+y+'"'+(Number(y)===S.year?' selected':'')+'>'+y+'年度</option>';}).join('');
+  var ss=document.getElementById('saveState');ss.className=saveOk?'save-ok':'save-ng';ss.textContent=saveOk?(navigator.onLine===false?'この端末に保存（オフライン）':'この端末に保存'):'保存できません';
+  var ub=document.getElementById('undoBtn');ub.disabled=!hist.length;ub.title=hist.length?'取り消す：'+hist[hist.length-1].label+'（Ctrl+Z）':'取り消せる操作はありません';
+  document.getElementById('gState').innerHTML=gStateHTML();
+}
+function render(){
+  D=derive();
+  updateHeader();
+  [].forEach.call(document.querySelectorAll('#tabs button'),function(b){if(b.dataset.v===ui.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  var html=(ui.view==='setup'?'':banner())+VIEWS[ui.view]();
+  document.getElementById('main').innerHTML=html;
+  if(ui.dlg){var mv=document.getElementById('mv-note');if(mv)moveNote();}
+}
+function fromHash(){var h=(location.hash||'').slice(1);if(VIEW_NAMES.indexOf(h)>=0)ui.view=h;}
+window.addEventListener('hashchange',function(){fromHash();render();});
+
+store=load();
+if(!store){store={current:2026,years:{}};store.years[2026]=makeDemo();save();}
+normalize();
+S=store.years[store.current];
+if(S.demo&&!Object.keys(S.lessonPlans).length){demoPlans();save();}
+if(window.innerWidth<640)ui.view='day';
+fromHash();
+var fy=fiscalYearOf(TODAY);
+if(fy!==S.year)ui.cursor=S.year+'-04-08';
+resetBase();
+render();
+/* 本番版：オフラインでも開けるようにする（PWA）と、つながったときの同期 */
+if(CFG.standalone&&'serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
+window.addEventListener('online',function(){if(G.token)gSync(true);else updateHeader();});
+window.addEventListener('offline',function(){if(G.enabled&&G.token)G.status='offline';updateHeader();});
+if(G.enabled){
+  var wasConnected=false;try{wasConnected=localStorage.getItem('komacho.g')==='1';}catch(e){}
+  if(wasConnected){G.msg='前回はGoogleに接続していました。「接続」を押すと同期を再開します';updateHeader();}
+  setInterval(function(){if(G.token&&navigator.onLine)gSync(true);},10*60*1000);
+}
+})();
+</script>
+
+</body>
+</html>
